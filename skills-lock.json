@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "nestjs-expert": {
+      "source": "Jeffallan/claude-skills",
+      "sourceType": "github",
+      "skillPath": "skills/nestjs-expert/SKILL.md",
+      "computedHash": "19552bd4fea6e65a40d80f86174cb3b3c86bd87d0468fdbdd5a6e36301146467"
+    }
+  }
+}
