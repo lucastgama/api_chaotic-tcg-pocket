@@ -72,7 +72,11 @@ Verified pairing rule, for the import change that will follow: `name + type` as 
 
 `CreatureProfile.tribeId` and `MugicProfile.tribeId`. A single `tribeId` on `Card` would be null for 691 of 1,478 records, since attacks, battlegear and locations have no tribe field at all.
 
-Creatures additionally carry a loyalty flag whose source value is a tribe name (`OverWorld`, `UnderWorld`, `Danian`, `Mipedian`), modelled as `isLoyal` + `loyalTribeId`.
+Creatures additionally carry a loyalty flag whose source value is the literal
+`"1"` (same shape as `unique` and `legendary`), modelled as a plain `isLoyal`
+boolean. The tribe-valued case is **battlegear**, not creatures: its `loyal` holds
+a tribe name (`UnderWorld`, `Danian`, …) and is modelled as `BattlegearProfile`
+`.loyalTribeId`. Corrected during the import change; see its design D7b.
 
 ### D4 — Type attributes live in 1:1 profile tables
 
@@ -147,7 +151,8 @@ Reserved for the import change; recorded here so the columns exist for the right
 | `courage`,`power`,`wisdom`,`speed`,`energy` | `CreatureProfile.*` | ints, range 15–130 |
 | `mugicability` | `CreatureProfile.mugicCounters` | 0–3 |
 | `brainwashed` | `CreatureProfile.isBrainwashed` + `.brainwashedEffect` | |
-| `loyal` (creature) | `CreatureProfile.isLoyal` + `.loyalTribeId` | source value is a tribe name |
+| `loyal` (creature) | `CreatureProfile.isLoyal` | source value is the literal `"1"` — a flag, not a tribe (corrected during the import change) |
+| `loyal` (battlegear) | `BattlegearProfile.loyalTribeId` | source value is a tribe name |
 | `legendary` (creature) | `CreatureProfile.isLegendary` | |
 | `gender` | `CreatureProfile.gender` | multi-valued, kept raw |
 | `bp` | `AttackProfile.buildPoints` | semantics unverified — see Open Questions |
@@ -156,7 +161,7 @@ Reserved for the import change; recorded here so the columns exist for the right
 | `tribe` (mugic) | `MugicProfile.tribeId` | `"?"` left null |
 | `cost` | `MugicProfile.cost` | string; `X`/`x` preserved |
 | `notes` | `MugicProfile.costNotes` | raw notation preserved |
-| `loyal`,`legendary` (battlegear) | `BattlegearProfile.isLoyal` / `.isLegendary` | |
+| `legendary` (battlegear) | `BattlegearProfile.isLegendary` | |
 | `initiative` | `LocationProfile.initiative` | |
 | `elements` | `CardElement` rows | comma-joined source split into rows |
 

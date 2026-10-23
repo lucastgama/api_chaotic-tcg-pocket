@@ -46,8 +46,8 @@ model Tribe {
   updatedAt DateTime @updatedAt
 
   creatureProfiles CreatureProfile[] @relation("CreatureTribe")
-  loyalCreatures   CreatureProfile[] @relation("CreatureLoyalTribe")
   mugicProfiles    MugicProfile[]
+  loyalBattlegear  BattlegearProfile[] @relation("BattlegearLoyalTribe")
 
   @@map("tribe")
 }
@@ -115,8 +115,10 @@ model Card {
   /// RESERVED for the import change: original source record identifier.
   sourceId    String? @unique @db.VarChar(128)
   /// RESERVED for the import change: numeric-attribute hash used for drift
-  /// detection, not for identity.
-  fingerprint String? @db.VarChar(64)
+  /// detection, not for identity. Sized from the widest real value (a creature
+  /// with all disciplines at 200 gives 68 chars); length changes in the source
+  /// must not cause a failed import.
+  fingerprint String? @db.VarChar(128)
 
   ability    String? @db.Text
   flavorText String? @db.Text
@@ -169,6 +171,17 @@ model Print {
   /// RESERVED for the import change: denominator, unreliable (varies per set,
   /// absent 171 times). Never used for validation.
   setSizeHint Int?
+
+  /// Deterministic idempotency key for the source row this edition came from:
+  /// slug(normalizedName)|cardTypeSlug|(setCode)|(collectorNumber), with the
+  /// absent parts collapsed to empty strings rather than NULL.
+  ///
+  /// This exists because @@unique([cardId, setId, collectorNumber]) cannot
+  /// protect the 77 source records that carry neither a set nor a collector
+  /// number: Postgres treats NULL as distinct from NULL in a unique
+  /// constraint, so an upsert keyed on it would insert a duplicate edition on
+  /// every run. This key is total and always non-null.
+  sourceKey String @unique @db.VarChar(320)
 
   // Two competing image systems exist in the source. Both are stored; neither
   // is trusted (design D7 in the original exploration). Asset ids are opaque
@@ -261,15 +274,12 @@ model CreatureProfile {
   isBrainwashed     Boolean @default(false)
   brainwashedEffect String? @db.Text
 
-  /// Source "loyal" holds a TRIBE name, so it is split into flag + reference.
-  isLoyal      Boolean @default(false)
-  loyalTribeId String? @db.Uuid
-  loyalTribe   Tribe?  @relation("CreatureLoyalTribe", fields: [loyalTribeId], references: [id], onDelete: SetNull)
-
+  /// Source "loyal" on a CREATURE is the literal "1" — a flag, not a tribe.
+  /// (Battlegear is where "loyal" holds a tribe name; see BattlegearProfile.)
+  isLoyal     Boolean @default(false)
   isLegendary Boolean @default(false)
 
   @@index([tribeId])
-  @@index([loyalTribeId])
   @@map("creature_profile")
 }
 
@@ -312,6 +322,12 @@ model BattlegearProfile {
   isLoyal     Boolean @default(false)
   isLegendary Boolean @default(false)
 
+  /// Source "loyal" on BATTLEGEAR holds a TRIBE name (UnderWorld, Danian, ...),
+  /// so it becomes a reference rather than a flag.
+  loyalTribeId String? @db.Uuid
+  loyalTribe   Tribe?  @relation("BattlegearLoyalTribe", fields: [loyalTribeId], references: [id], onDelete: SetNull)
+
+  @@index([loyalTribeId])
   @@map("battlegear_profile")
 }
 

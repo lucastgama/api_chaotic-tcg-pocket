@@ -25,20 +25,21 @@ direto ao ficheiro.
 
 ### Onde a aplicação está hoje
 
-A base de dados está modelada e migrada. A API ainda não existe.
+A base de dados está modelada e migrada, as 1.478 cartas estão importadas e a
+API de consulta está a funcionar.
 
 | Componente | Estado |
 |---|---|
 | Schema Prisma (16 tabelas) | Concluído |
 | Migration inicial | Concluído |
 | Dados de referência (37 linhas) | Concluído |
-| Importação das 1.478 cartas | Não iniciado |
-| Endpoints REST de cartas | Não iniciado |
+| Importação das 1.478 cartas | Concluído |
+| Endpoints REST de cartas | Concluído |
 | Deck Builder, comunidade, auth | Não iniciado |
 
-Enquanto a API não existir, o formato de resposta está definido e documentado em
+O formato de resposta está definido e documentado em
 [`api-mock/cards.response.json`](api-mock/cards.response.json) — 100 cartas reais
-no formato que a API devolve. O frontend pode desenvolver contra esse ficheiro.
+no formato que a API devolve.
 
 ---
 
@@ -100,8 +101,10 @@ npm run db:seed
 | `npm run db:migrate` | Aplicar migrations pendentes (`migrate deploy`) |
 | `npm run db:migrate:dev` | Criar e aplicar uma nova migration a partir de alterações ao schema |
 | `npm run db:seed` | Popular as tabelas de referência |
+| `npm run db:import` | Importar as cartas de `mock/` (idempotente) |
 | `npm run db:studio` | Abrir o Prisma Studio |
 | `npm run db:reset` | Apagar, re-migrar e re-seed (destrutivo) |
+| `npm test` | Correr a suite de testes |
 
 ### O que o seed carrega
 
@@ -115,8 +118,9 @@ Apenas as tabelas de referência, com os valores observados em `mock/*.json`:
 | `element` | 4 | Fire, Air, Earth, Water |
 | `card_set` | 16 | DOP, AU, MI, TOTT, FUN, ROTO, ZOTH, SS, PE1, PROMO, PROTO, LR, OP1, FAS, BR, DATA |
 
-`card` e `print` ficam vazias. Carregar as cartas é trabalho de uma etapa
-seguinte. O seed é idempotente: correr duas vezes não duplica linhas nem dá erro.
+O seed não toca em `card` nem em `print` — as cartas são carregadas por
+`npm run db:import`. O seed é idempotente: correr duas vezes não duplica
+linhas nem dá erro.
 
 Estes valores ficam deliberadamente ausentes em vez de serem inventados:
 
@@ -174,10 +178,142 @@ futuro sem alterar o schema. Sem custo não é o mesmo que custo zero.
 tipos são linhas em tabelas com `slug` único. Acrescentar uma tribo nova não pode
 exigir uma migration.
 
+**`print.source_key` existe porque o Postgres trata `NULL` como distinto.** A
+constraint `@@unique([cardId, setId, collectorNumber])` não protege os 77 registos
+da fonte que não têm set nem número de colecionador: em Postgres, `NULL != NULL`,
+por isso a constraint admite linhas ilimitadas e um `upsert` chaveado nela nunca
+encontraria o registo existente — criando uma edição duplicada em cada execução.
+O `source_key` é determinístico e sempre não-nulo:
+
+```
+slug(normalizedName) + "|" + cardTypeSlug + "|" + (setCode) + "|" + (collectorNumber)
+```
+
+As partes ausentes colapsam para string vazia em vez de `NULL`, o que torna a
+chave total. A idempotência da importação assenta numa constraint a sério, e não
+numa comparação NULL-aware feita em código.
+
 **Booster existe mas fica vazio.** Não há um único ficheiro de booster, pack ou
 lista de cartas por set em `mock/`. As tabelas existem porque-as foi pedido, mas
 nada as preenche, e a relação de reimpressão entre sets nunca deve ser lida como
 conteúdo de pack.
+
+---
+
+## Importação
+
+```bash
+npm run db:import
+```
+
+Lê os cinco ficheiros de `mock/` e escreve em `card` e `print`. É idempotente:
+correr outra vez não duplica nada, apenas atualiza o que já existe.
+
+```
+processed        1478
+cards            1372
+prints           1478
+cards created    0
+cards updated    1372
+prints created   0
+prints updated   1478
+skipped          0
+errored          0
+no image URL     42
+sets registered  0
+```
+
+Os 1.478 registos de origem correspondem a 1.372 cartas: 106 são reimpressões
+do mesmo desenho, em sets diferentes. Cada registo de origem dá exactamente uma
+edição.
+
+O relatório distingue o que é uma anomalia do que é um valor opcional em
+branco. Um campo opcional por preencher não é um defeito — só é contabilizado
+como anomalia o que é um valor real que não corresponde a nenhuma referência
+registada.
+
+O relatório inclui ainda o que a fonte não permite saber:
+
+- **35 valores de placeholder** — `exclusive` com o literal `"undefined"`.
+- **1 referência não registada** — o valor `"?"` no campo `tribe` de um Mugic.
+  Fica `NULL`; não é registada uma tribo nova para acomodar um marcador.
+- **5 desenhos com texto de regras divergente** entre edições, reportados com
+  o nome e os sets em causa. A carta guarda um texto; a divergência é
+  assinalada, não apagada.
+- **77 registos sem set nem número de colecionador**, e **42 sem URL de
+  imagem** utilizável.
+
+Campos da fonte que não são importados, porque não têm lugar no modelo:
+`tags` (ligações para outras cartas), `loki` (índice de linha), `meta`
+(objeto idêntico nas 1.478 linhas), `shownotes` (5 de 199 preenchidos) e `alt2`.
+
+Cada ficheiro é importado numa transacção própria, para que um ficheiro
+malformado não deixe uma importação a meio.
+
+---
+
+## API
+
+Dois endpoints de leitura. Ambos servem cartas, não edições: uma carta
+reimpressa em vários sets é devolvida **uma vez**, com todas as suas edições
+dentro.
+
+### `GET /cards`
+
+Lista paginada de cartas.
+
+| Parâmetro | Tipo | Default | Notas |
+|---|---|---|---|
+| `page` | inteiro >= 1 | `1` | Página atual |
+| `pageSize` | inteiro entre 1 e 100 | `20` | Máximo 100 |
+| `name` | texto | — | Correspondência parcial, sem distinguir maiúsculas |
+| `type` | slug | — | `creature`, `attack`, `mugic`, `battlegear`, `location` |
+| `rarity` | slug | — | `common`, `uncommon`, `rare`, `super-rare`, `ultra-rare`, `promo` |
+| `set` | código | — | `DOP`, `PE1`, `SS`, ... (o código do set, não o booster) |
+| `tribe` | slug | — | `overworld`, `underworld`, `mipedian`, `danian`, `marrillian`, `generic` |
+
+Resposta:
+
+```json
+{
+  "data": [ { "id": "...", "name": "...", "...": "..." } ],
+  "meta": { "page": 1, "pageSize": 20, "total": 1372, "totalPages": 69 }
+}
+```
+
+`meta.total` conta **cartas**, não edições.
+
+Um valor de vocabulário desconhecido (`type=naoexiste`) é rejeitado com `400` e
+uma mensagem que diz qual o parâmetro. Um filtro que não encontra nada é um
+`200` com `data: []` — não um erro.
+
+### `GET /cards/:id`
+
+Devolve uma carta com todas as suas edições, cada uma com o seu set, raridade e
+imagens. Um `:id` desconhecido devolve `404`.
+
+### Notas sobre os filtros
+
+`rarity` e `set` pertencem à **edição**, não à carta. Filtrar por qualquer um
+deles é uma verificação de existência sobre `print`, e por isso uma carta com
+edições em vários sets aparece uma só vez.
+
+Os dois filtros combinam-se sobre a **mesma** edição: `?set=PE1&rarity=super-rare`
+devolve as cartas com uma edição Super Rare **dentro** de PE1, e não a união das
+duas condições.
+
+Cartas com raridade `NULL` (80 registos) ou sem set (77 registos) ficam de fora
+quando se filtra por `rarity` ou por `set` — não têm valor para comparar. Não
+são um erro: são registos incompletos na fonte, e a importação reporta-os.
+
+`tribe` procura em dois sítios, porque a tribo nunca está na carta: no perfil de
+criatura e no perfil de Mugic.
+
+### Imagens
+
+Por agora as imagens são só URLs (todas em `i.imgur.com`). A migração para S3 é
+uma mudança à parte; as colunas `*_asset_id` e `*_url` de `print` já guardam as
+duas formas.
 
 ---
 
@@ -208,10 +344,8 @@ API, para o frontend poder desenvolver antes dos endpoints existirem.
 
 ## Planeado
 
-- Importação das cartas de `mock/` para `card` e `print`, com relatório de
-  qualidade de dados.
-- `GET /cards` com paginação e filtros, e `GET /cards/:id`.
 - Explorador de boosters (precisa de uma fonte de dados que ainda não existe).
+- Migração das imagens de `i.imgur.com` para S3.
 - Deck Builder, coleção pessoal, comunidade, autenticação.
 
 ---
