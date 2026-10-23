@@ -1,0 +1,373 @@
+// Chaotic TCG Pocket — card catalog schema
+//
+// Design reference: openspec/changes/card-catalog-foundation/design.md
+//
+// Rules enforced here:
+//   - Game vocabularies (CardType, Tribe, Rarity, Element, CardSet) are lookup
+//     TABLES, never enums, so new values can be registered without a migration.
+//   - Card identity is separate from its editions (Print), because 106 designs
+//     are reprinted across sets.
+//   - Type-specific attributes live in 1:1 profile tables, because the five
+//     card types share almost no fields.
+//   - Energy cost is a relation (CardEnergy), not four columns, so creatures
+//     can acquire cost later without a schema change.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Prisma 7: the connection URL lives in prisma.config.ts, not here.
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Reference vocabularies
+// ---------------------------------------------------------------------------
+
+model CardType {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique @db.VarChar(64)
+  name      String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cards Card[]
+
+  @@map("card_type")
+}
+
+model Tribe {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique @db.VarChar(64)
+  name      String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creatureProfiles CreatureProfile[] @relation("CreatureTribe")
+  loyalCreatures   CreatureProfile[] @relation("CreatureLoyalTribe")
+  mugicProfiles    MugicProfile[]
+
+  @@map("tribe")
+}
+
+model Rarity {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique @db.VarChar(64)
+  name        String   @db.VarChar(64)
+  displayName String   @db.VarChar(64)
+  /// Placeholder palette (design D7). Presentation data only — changing it
+  /// needs no migration.
+  colorHex    String?  @db.VarChar(9)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  prints Print[]
+
+  @@map("rarity")
+}
+
+model Element {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique @db.VarChar(64)
+  name      String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cards CardElement[]
+  costs CardEnergy[]
+
+  @@map("element")
+}
+
+model CardSet {
+  id     String  @id @default(uuid()) @db.Uuid
+  code   String  @unique @db.VarChar(32)
+  name   String? @db.VarChar(128)
+  /// No source exists in mock/ (design D9). Created for completeness, never
+  /// populated by the seed.
+  releaseDate DateTime? @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prints   Print[]
+  boosters Booster[]
+
+  @@map("card_set")
+}
+
+// ---------------------------------------------------------------------------
+// Card identity and editions
+// ---------------------------------------------------------------------------
+
+model Card {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// Stable public identifier (generated slug).
+  code           String   @unique @db.VarChar(160)
+  name           String   @db.VarChar(160)
+  /// Case/whitespace-normalised name; half of the canonical identity (design D2).
+  normalizedName String   @db.VarChar(160)
+  cardTypeId     String   @db.Uuid
+  cardType       CardType @relation(fields: [cardTypeId], references: [id], onDelete: Restrict)
+
+  /// RESERVED for the import change: original source record identifier.
+  sourceId    String? @unique @db.VarChar(128)
+  /// RESERVED for the import change: numeric-attribute hash used for drift
+  /// detection, not for identity.
+  fingerprint String? @db.VarChar(64)
+
+  ability    String? @db.Text
+  flavorText String? @db.Text
+  artist     String? @db.VarChar(255)
+
+  isUnique   Boolean @default(false)
+  isAnimated Boolean @default(false)
+  /// Raw source value; contains the literal "undefined" on 35 records.
+  exclusive  String? @db.VarChar(64)
+  isActive   Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prints            Print[]
+  elements          CardElement[]
+  costs             CardEnergy[]
+  creatureProfile   CreatureProfile?
+  attackProfile     AttackProfile?
+  mugicProfile      MugicProfile?
+  battlegearProfile BattlegearProfile?
+  locationProfile   LocationProfile?
+  boosterCards      BoosterCard[]
+
+  /// Canonical identity (design D2). Also the upsert key for the import.
+  @@unique([normalizedName, cardTypeId], map: "card_normalizedName_cardTypeId_key")
+  @@index([cardTypeId])
+  @@index([name])
+  @@map("card")
+}
+
+model Print {
+  id     String @id @default(uuid()) @db.Uuid
+  cardId String @db.Uuid
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  /// Nullable: 77 source records carry no set.
+  setId String? @db.Uuid
+  set   CardSet? @relation(fields: [setId], references: [id], onDelete: SetNull)
+
+  /// Rarity belongs to the EDITION, not the design (design D2).
+  /// Nullable: 80 source records carry no rarity.
+  rarityId String? @db.Uuid
+  rarity   Rarity? @relation(fields: [rarityId], references: [id], onDelete: SetNull)
+
+  /// Parsed numerator of the source collector number.
+  collectorNumber String? @db.VarChar(32)
+  /// RESERVED for the import change: raw source value, e.g. "87/232".
+  sourceCollectorNumber String? @db.VarChar(64)
+  /// RESERVED for the import change: denominator, unreliable (varies per set,
+  /// absent 171 times). Never used for validation.
+  setSizeHint Int?
+
+  // Two competing image systems exist in the source. Both are stored; neither
+  // is trusted (design D7 in the original exploration). Asset ids are opaque
+  // and are not URLs.
+  imageAssetId     String? @db.VarChar(128)
+  thumbAssetId     String? @db.VarChar(128)
+  splashAssetId    String? @db.VarChar(128)
+  imageAltAssetId  String? @db.VarChar(128)
+  imageAlt2AssetId String? @db.VarChar(128)
+  avatarAssetId    String? @db.VarChar(128)
+  animatedAssetId  String? @db.VarChar(128)
+
+  imageUrl       String? @db.VarChar(512)
+  imageFullUrl   String? @db.VarChar(512)
+  imageAvatarUrl String? @db.VarChar(512)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  boosterCards BoosterCard[]
+
+  /// Idempotency key for the import. NULL setId does not collide in Postgres,
+  /// so set-less records still re-import safely.
+  @@unique([cardId, setId, collectorNumber], map: "print_cardId_setId_collectorNumber_key")
+  @@index([cardId])
+  @@index([setId])
+  @@index([rarityId])
+  @@map("print")
+}
+
+// ---------------------------------------------------------------------------
+// Element relationships
+// ---------------------------------------------------------------------------
+
+/// Many-to-many: a creature may declare Fire, Air, Earth and Water at once.
+model CardElement {
+  cardId    String  @db.Uuid
+  elementId String  @db.Uuid
+  card      Card    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  element   Element @relation(fields: [elementId], references: [id], onDelete: Restrict)
+
+  /// Composite primary key — delivers the required uniqueness per element.
+  @@id([cardId, elementId])
+  @@index([elementId])
+  @@map("card_element")
+}
+
+/// Elemental ENERGY COST, not damage. Source columns were fire/air/earth/water;
+/// e.g. Ash Torrent costs 5 Ember + 5 Diamond. Currently only attacks populate
+/// it (195/323), but creatures will need it for deck validation (design D5).
+/// The absence of cost rows means "no cost", which is distinct from cost 0.
+model CardEnergy {
+  id        String  @id @default(uuid()) @db.Uuid
+  cardId    String  @db.Uuid
+  card      Card    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  elementId String  @db.Uuid
+  element   Element @relation(fields: [elementId], references: [id], onDelete: Restrict)
+  amount    Int
+
+  @@unique([cardId, elementId], map: "card_energy_cardId_elementId_key")
+  @@index([elementId])
+  @@map("card_energy")
+}
+
+// ---------------------------------------------------------------------------
+// Type-specific profiles (1:1 with Card, design D4)
+// ---------------------------------------------------------------------------
+
+/// Tribe is NOT on Card: attacks, battlegear and locations have no tribe field
+/// at all, so a single tribeId would be null on 691 of 1478 records (design D3).
+model CreatureProfile {
+  cardId String @id @db.Uuid
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  tribeId String? @db.Uuid
+  tribe   Tribe?  @relation("CreatureTribe", fields: [tribeId], references: [id], onDelete: SetNull)
+
+  courage       Int?
+  power         Int?
+  wisdom        Int?
+  speed         Int?
+  energy        Int?
+  mugicCounters Int?
+  /// Source value is multi-valued and inconsistently cased, e.g.
+  /// "Ambiguous, Male" and "Ambiguous, male". Kept raw.
+  gender String? @db.VarChar(64)
+
+  isBrainwashed     Boolean @default(false)
+  brainwashedEffect String? @db.Text
+
+  /// Source "loyal" holds a TRIBE name, so it is split into flag + reference.
+  isLoyal      Boolean @default(false)
+  loyalTribeId String? @db.Uuid
+  loyalTribe   Tribe?  @relation("CreatureLoyalTribe", fields: [loyalTribeId], references: [id], onDelete: SetNull)
+
+  isLegendary Boolean @default(false)
+
+  @@index([tribeId])
+  @@index([loyalTribeId])
+  @@map("creature_profile")
+}
+
+model AttackProfile {
+  cardId String @id @db.Uuid
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  /// Source "bp", 0-5. Semantics unverified; stored as imported.
+  buildPoints Int?
+  /// Source "base" — printed damage, distinct from the elemental cost above.
+  baseDamage Int?
+
+  @@map("attack_profile")
+}
+
+model MugicProfile {
+  cardId String  @id @db.Uuid
+  card   Card    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  /// One Mugic record carries the marker "?" — that stays NULL, no row is
+  /// fabricated for it.
+  tribeId String? @db.Uuid
+  tribe   Tribe?  @relation(fields: [tribeId], references: [id], onDelete: SetNull)
+
+  /// Source "cost" is a string because it admits "X"/"x".
+  cost String? @db.VarChar(8)
+  /// Source "notes" — raw energy notation, e.g. "2Eb 2F 2D 2G 2Bb 1A 3D".
+  /// Preserved verbatim; contains anomalous tokens (G#, !D, Nf) that a future
+  /// grammar-based parser must handle.
+  costNotes String? @db.Text
+
+  @@index([tribeId])
+  @@map("mugic_profile")
+}
+
+model BattlegearProfile {
+  cardId String @id @db.Uuid
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  isLoyal     Boolean @default(false)
+  isLegendary Boolean @default(false)
+
+  @@map("battlegear_profile")
+}
+
+model LocationProfile {
+  cardId String  @id @db.Uuid
+  card   Card    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  /// Source "initiative", e.g. "Power". Kept as a string because the observed
+  /// values are not a closed numeric set.
+  initiative String? @db.VarChar(32)
+
+  @@map("location_profile")
+}
+
+// ---------------------------------------------------------------------------
+// Boosters — structure only, intentionally empty (design D8)
+// ---------------------------------------------------------------------------
+
+/// No booster, pack or per-set card-list file exists in mock/. Nothing populates
+/// this table, and a reprint relationship between sets must never be read as
+/// pack contents.
+model Booster {
+  id   String  @id @default(uuid()) @db.Uuid
+  code String  @unique @db.VarChar(64)
+  name String  @db.VarChar(128)
+  setId String? @db.Uuid
+  set   CardSet? @relation(fields: [setId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cards BoosterCard[]
+
+  @@index([setId])
+  @@map("booster")
+}
+
+model BoosterCard {
+  id        String  @id @default(uuid()) @db.Uuid
+  boosterId String  @db.Uuid
+  booster   Booster @relation(fields: [boosterId], references: [id], onDelete: Cascade)
+
+  /// A composition entry may reference either the design or a specific print.
+  cardId  String? @db.Uuid
+  card    Card?   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  printId String? @db.Uuid
+  print   Print?  @relation(fields: [printId], references: [id], onDelete: Cascade)
+
+  /// Nullable by design: an entry with no known quantity or odds is
+  /// representable without fabricated numbers.
+  quantity Int?
+  odds     Decimal? @db.Decimal(9, 6)
+
+  @@unique([boosterId, cardId, printId], map: "booster_card_boosterId_cardId_printId_key")
+  @@index([boosterId])
+  @@index([cardId])
+  @@index([printId])
+  @@map("booster_card")
+}

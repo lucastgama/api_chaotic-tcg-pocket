@@ -1,98 +1,222 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Chaotic TCG Pocket API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend REST da plataforma Chaotic TCG Pocket. Serve o catálogo de cartas do jogo
+de cartas **Chaotic** para o frontend web e para a aplicação mobile.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## O que é esta aplicação
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+O Chaotic TCG Pocket é um ecossistema inspirado no *Pokémon TCG Pocket*: uma
+enciclopédia de cartas, construtor de baralhos, simulador de boosters e uma
+comunidade de jogadores. Esse ecossistema vive em três repositórios:
 
-## Project setup
-
-```bash
-$ npm install
+```
+ChaoticTCGPocket/
+├── backend/chaotic-tcg-pocket-api/   <- esta aplicação
+├── frontend/                          dashboard web (Next.js)
+└── app/chaotic-tcg-pocket/            aplicação mobile (React Native)
 ```
 
-## Compile and run the project
+**Esta aplicação é o backend.** É ela que detém a fonte de verdade do catálogo de
+cartas, que hoje vive em 1.478 ficheiros JSON dentro de `mock/`. O frontend e a
+aplicação mobile consomem essa dados através desta API; nenhum deles tem acesso
+direto ao ficheiro.
+
+### Onde a aplicação está hoje
+
+A base de dados está modelada e migrada. A API ainda não existe.
+
+| Componente | Estado |
+|---|---|
+| Schema Prisma (16 tabelas) | Concluído |
+| Migration inicial | Concluído |
+| Dados de referência (37 linhas) | Concluído |
+| Importação das 1.478 cartas | Não iniciado |
+| Endpoints REST de cartas | Não iniciado |
+| Deck Builder, comunidade, auth | Não iniciado |
+
+Enquanto a API não existir, o formato de resposta está definido e documentado em
+[`api-mock/cards.response.json`](api-mock/cards.response.json) — 100 cartas reais
+no formato que a API devolve. O frontend pode desenvolver contra esse ficheiro.
+
+---
+
+## Stack
+
+| Camada | Tecnologia |
+|---|---|
+| Framework | NestJS 11 (Node.js 24, TypeScript) |
+| Base de dados | PostgreSQL |
+| ORM | Prisma 7 |
+| Testes | Jest |
+
+---
+
+## Como executar
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm install
+npm run start:dev
 ```
 
-## Run tests
+Para a parte da base de dados, ver a secção seguinte. É necessária uma base de
+dados PostgreSQL a correr para os comandos `db:*`.
+
+---
+
+## Base de dados
+
+O modelo está em [`prisma/schema.prisma`](prisma/schema.prisma) e a migration
+inicial em [`prisma/migrations/`](prisma/migrations/).
+
+> Nota Prisma 7: a connection string é configurada em
+> [`prisma.config.ts`](prisma.config.ts), não em `schema.prisma`.
+
+### Configuração
 
 ```bash
-# unit tests
-$ npm run test
+# 1. Criar a base de dados, depois copiar o template de env e apontar para a tua
+cp .env.example .env
 
-# e2e tests
-$ npm run test:e2e
+# 2. Instalar dependências
+npm install
 
-# test coverage
-$ npm run test:cov
+# 3. Gerar o Prisma Client em src/generated/prisma
+npm run db:generate
+
+# 4. Aplicar as migrations (seguro numa base nova, só cria tabelas)
+npm run db:migrate
+
+# 5. Carregar os dados de referência
+npm run db:seed
 ```
 
-## Deployment
+### Comandos
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+| Comando | Função |
+|---|---|
+| `npm run db:generate` | Regenerar o Prisma Client a partir do schema |
+| `npm run db:migrate` | Aplicar migrations pendentes (`migrate deploy`) |
+| `npm run db:migrate:dev` | Criar e aplicar uma nova migration a partir de alterações ao schema |
+| `npm run db:seed` | Popular as tabelas de referência |
+| `npm run db:studio` | Abrir o Prisma Studio |
+| `npm run db:reset` | Apagar, re-migrar e re-seed (destrutivo) |
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### O que o seed carrega
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+Apenas as tabelas de referência, com os valores observados em `mock/*.json`:
+
+| Tabela | Linhas | Valores |
+|---|---|---|
+| `card_type` | 5 | creature, attack, mugic, battlegear, location |
+| `rarity` | 6 | Common, Uncommon, Rare, Super Rare, Ultra Rare, Promo |
+| `tribe` | 6 | OverWorld, UnderWorld, Mipedian, Danian, M'arrillian, Generic |
+| `element` | 4 | Fire, Air, Earth, Water |
+| `card_set` | 16 | DOP, AU, MI, TOTT, FUN, ROTO, ZOTH, SS, PE1, PROMO, PROTO, LR, OP1, FAS, BR, DATA |
+
+`card` e `print` ficam vazias. Carregar as cartas é trabalho de uma etapa
+seguinte. O seed é idempotente: correr duas vezes não duplica linhas nem dá erro.
+
+Estes valores ficam deliberadamente ausentes em vez de serem inventados:
+
+- Uma linha de raridade para o valor vazio que 80 registos têm.
+- Uma linha de tribo para o marcador `?` que 1 registo tem.
+- O conteúdo dos boosters: não existe qualquer fonte de dados.
+- `card_set.releaseDate`: não existe um único campo de data em toda a fonte.
+
+### Forma do modelo
+
+```
+CardType ──┐                    Card ──1──n── Print ──n── CardSet
+Tribe ─────┼──> Card             Card ──1──1── CreatureProfile  ──> Tribe
+Rarity ────┤      │              Card ──1──1── AttackProfile
+Element ───┘      │              Card ──1──1── MugicProfile     ──> Tribe
+                   │              Card ──1──1── BattlegearProfile
+                   │              Card ──1──1── LocationProfile
+                   ├──n── CardElement ──> Element
+                   ├──n── CardEnergy  ──> Element
+                   └──n── BoosterCard  ──> Booster
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Decisões de modelagem
 
-## Resources
+**Card e Print são coisas diferentes.** Os 1.478 registos de `mock/` correspondem a
+1.372 desenhos distintos: 106 cartas foram reimpressas em sets diferentes. A
+identidade conceptual da carta vive em `card`; tudo o que varia por edição (set,
+número de colecionador, raridade, imagem) vive em `print`.
 
-Check out a few resources that may come in handy when working with NestJS:
+Isto não é só normalização. Raridade é propriedade da edição, não do desenho:
+`Ash Torrent` é Uncommon tanto em DOP como em MI, mas outras cartas mudam de
+raridade entre sets. Guardar a raridade em `card` obrigaria a escolher uma das
+duas e perder a outra.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+`Fighters' Fanfare` justifica o modelo por si só: tem texto de regras
+*diferente* em SS e em PE1. As duas versões são editions distintas.
 
-## Support
+**Tribo é referenciada duas vezes, nunca em `card`.** Só criaturas (587 de 588) e
+Mugic (199 de 199) têm tribo. Ataques, battlegear e locations não têm esse campo.
+Uma coluna única em `card` ficaria nula em 691 dos 1.478 registos, por isso são
+duas referências: `creature_profile.tribe_id` e `mugic_profile.tribe_id`.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+**Atributos por tipo em tabelas 1:1.** Os cinco tipos de carta quase não partilham
+campos, por isso cada um tem a sua tabela de perfil. Uma tabela `card` com vinte
+colunas nulas seria pior para ler e para indexar.
 
-## Stay in touch
+**Custo de energia é uma relação.** As colunas de origem `fire`, `air`, `earth` e
+`water` não são dano: são custo elemental. `Ash Torrent` com `fire:5` e
+`earth:5` custa 5 Ember + 5 Diamond, e é a mesma notação usada pelo campo
+`notes` das cartas de Mugic. Estão em `card_energy` como uma entrada por
+elemento, e não como quatro colunas, para que criaturas possam ter custo no
+futuro sem alterar o schema. Sem custo não é o mesmo que custo zero.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+**Vocabulários são tabelas, nunca enums.** Tribos, raridades, elementos, sets e
+tipos são linhas em tabelas com `slug` único. Acrescentar uma tribo nova não pode
+exigir uma migration.
 
-## License
+**Booster existe mas fica vazio.** Não há um único ficheiro de booster, pack ou
+lista de cartas por set em `mock/`. As tabelas existem porque-as foi pedido, mas
+nada as preenche, e a relação de reimpressão entre sets nunca deve ser lida como
+conteúdo de pack.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+---
+
+## Dados de origem
+
+A pasta [`mock/`](mock/) contém os dados brutos do jogo, extraídos de outra
+fonte. Não é código e nunca deve ser alterado — é a fonte de verdade da
+importação.
+
+```
+mock/chaotic_creatures.json     588 cartas
+mock/chaotic_attacks.json       323 cartas
+mock/chaotic_mugic.json         199 cartas
+mock/chaotic_battlegear.json    189 cartas
+mock/chaotic_locations.json     179 cartas
+```
+
+Todos os valores são strings, vários estão por preencher e alguns são lixo de
+scraping (`loki` é um índice de linha, `meta` é um objeto idêntico nas 1.478
+linhas, `tags` são ligações para outras cartas). A etapa de importação tem de
+lidar com isso e reportar o que não consegue processar, em vez de descartar
+registos em silêncio.
+
+A pasta [`api-mock/`](api-mock/) é diferente: contém o formato de resposta da
+API, para o frontend poder desenvolver antes dos endpoints existirem.
+
+---
+
+## Planeado
+
+- Importação das cartas de `mock/` para `card` e `print`, com relatório de
+  qualidade de dados.
+- `GET /cards` com paginação e filtros, e `GET /cards/:id`.
+- Explorador de boosters (precisa de uma fonte de dados que ainda não existe).
+- Deck Builder, coleção pessoal, comunidade, autenticação.
+
+---
+
+## Licença
+
+Projeto educacional e comunitário. Direitos de imagem e marcas relacionadas com
+Chaotic pertencem aos respetivos detentores.
