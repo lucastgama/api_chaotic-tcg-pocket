@@ -33,7 +33,8 @@ model CardType {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cards Card[]
+  cards       Card[]
+  deckFormats DeckFormatCardType[] @relation("PermittedCardType")
 
   @@map("card_type")
 }
@@ -45,7 +46,7 @@ model Tribe {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  creatureProfiles CreatureProfile[] @relation("CreatureTribe")
+  creatureProfiles CreatureProfile[]   @relation("CreatureTribe")
   mugicProfiles    MugicProfile[]
   loyalBattlegear  BattlegearProfile[] @relation("BattlegearLoyalTribe")
 
@@ -82,9 +83,9 @@ model Element {
 }
 
 model CardSet {
-  id     String  @id @default(uuid()) @db.Uuid
-  code   String  @unique @db.VarChar(32)
-  name   String? @db.VarChar(128)
+  id          String    @id @default(uuid()) @db.Uuid
+  code        String    @unique @db.VarChar(32)
+  name        String?   @db.VarChar(128)
   /// No source exists in mock/ (design D9). Created for completeness, never
   /// populated by the seed.
   releaseDate DateTime? @db.Date
@@ -142,6 +143,7 @@ model Card {
   battlegearProfile BattlegearProfile?
   locationProfile   LocationProfile?
   boosterCards      BoosterCard[]
+  deckCards         DeckCard[]
 
   /// Canonical identity (design D2). Also the upsert key for the import.
   @@unique([normalizedName, cardTypeId], map: "card_normalizedName_cardTypeId_key")
@@ -156,7 +158,7 @@ model Print {
   card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
 
   /// Nullable: 77 source records carry no set.
-  setId String? @db.Uuid
+  setId String?  @db.Uuid
   set   CardSet? @relation(fields: [setId], references: [id], onDelete: SetNull)
 
   /// Rarity belongs to the EDITION, not the design (design D2).
@@ -165,12 +167,12 @@ model Print {
   rarity   Rarity? @relation(fields: [rarityId], references: [id], onDelete: SetNull)
 
   /// Parsed numerator of the source collector number.
-  collectorNumber String? @db.VarChar(32)
+  collectorNumber       String? @db.VarChar(32)
   /// RESERVED for the import change: raw source value, e.g. "87/232".
   sourceCollectorNumber String? @db.VarChar(64)
   /// RESERVED for the import change: denominator, unreliable (varies per set,
   /// absent 171 times). Never used for validation.
-  setSizeHint Int?
+  setSizeHint           Int?
 
   /// Deterministic idempotency key for the source row this edition came from:
   /// slug(normalizedName)|cardTypeSlug|(setCode)|(collectorNumber), with the
@@ -269,7 +271,7 @@ model CreatureProfile {
   mugicCounters Int?
   /// Source value is multi-valued and inconsistently cased, e.g.
   /// "Ambiguous, Male" and "Ambiguous, male". Kept raw.
-  gender String? @db.VarChar(64)
+  gender        String? @db.VarChar(64)
 
   isBrainwashed     Boolean @default(false)
   brainwashedEffect String? @db.Text
@@ -290,14 +292,14 @@ model AttackProfile {
   /// Source "bp", 0-5. Semantics unverified; stored as imported.
   buildPoints Int?
   /// Source "base" — printed damage, distinct from the elemental cost above.
-  baseDamage Int?
+  baseDamage  Int?
 
   @@map("attack_profile")
 }
 
 model MugicProfile {
-  cardId String  @id @db.Uuid
-  card   Card    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  cardId String @id @db.Uuid
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
 
   /// One Mugic record carries the marker "?" — that stays NULL, no row is
   /// fabricated for it.
@@ -305,7 +307,7 @@ model MugicProfile {
   tribe   Tribe?  @relation(fields: [tribeId], references: [id], onDelete: SetNull)
 
   /// Source "cost" is a string because it admits "X"/"x".
-  cost String? @db.VarChar(8)
+  cost      String? @db.VarChar(8)
   /// Source "notes" — raw energy notation, e.g. "2Eb 2F 2D 2G 2Bb 1A 3D".
   /// Preserved verbatim; contains anomalous tokens (G#, !D, Nf) that a future
   /// grammar-based parser must handle.
@@ -332,8 +334,8 @@ model BattlegearProfile {
 }
 
 model LocationProfile {
-  cardId String  @id @db.Uuid
-  card   Card    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  cardId String @id @db.Uuid
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
 
   /// Source "initiative", e.g. "Power". Kept as a string because the observed
   /// values are not a closed numeric set.
@@ -350,15 +352,15 @@ model LocationProfile {
 /// this table, and a reprint relationship between sets must never be read as
 /// pack contents.
 model Booster {
-  id   String  @id @default(uuid()) @db.Uuid
-  code String  @unique @db.VarChar(64)
+  id   String @id @default(uuid()) @db.Uuid
+  code String @unique @db.VarChar(64)
 
   /// Nullable by design: no source provides a human-readable set name, so a
   /// booster's display name stays empty rather than being fabricated. The API
   /// falls back to the code when rendering a label.
   name String? @db.VarChar(128)
 
-  setId String? @db.Uuid
+  setId String?  @db.Uuid
   set   CardSet? @relation(fields: [setId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
@@ -391,4 +393,174 @@ model BoosterCard {
   @@index([cardId])
   @@index([printId])
   @@map("booster_card")
+}
+
+// ---------------------------------------------------------------------------
+// Users, decks and ratings
+// ---------------------------------------------------------------------------
+
+/// A person who owns decks and rates other people's.
+///
+/// Username and email are stored twice: as the person typed them, and
+/// normalised. Uniqueness is decided on the normalised form, because a plain
+/// unique constraint in Postgres distinguishes "Ana" from "ana" (design D10).
+model User {
+  id String @id @default(uuid()) @db.Uuid
+
+  username           String @db.VarChar(64)
+  usernameNormalized String @unique @db.VarChar(64)
+  email              String @db.VarChar(255)
+  emailNormalized    String @unique @db.VarChar(255)
+
+  /// A hash, never a password. The hash is never returned by the API.
+  passwordHash String @db.VarChar(255)
+
+  /// How many decks this user owns. Not a cache: it is the mechanism that
+  /// enforces the limit, and it is written in the same transaction as the
+  /// deck (design D13).
+  deckCount Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  decks   Deck[]
+  ratings DeckRating[]
+
+  @@map("user")
+}
+
+/// A game format a deck can be built for. A lookup table, never an enum, so
+/// a new format is data rather than a migration (design D2).
+model DeckFormat {
+  id   String @id @default(uuid()) @db.Uuid
+  slug String @unique @db.VarChar(64)
+  name String @db.VarChar(64)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Every relation here is named. Both DeckFormatRule and DeckFormatCardType
+  // carry a "formatId", and without a name Prisma infers a relation between
+  // those two models that does not exist.
+  rule               DeckFormatRule?      @relation("FormatRule")
+  decks              Deck[]
+  permittedCardTypes DeckFormatCardType[] @relation("FormatPermittedTypes")
+
+  @@map("deck_format")
+}
+
+/// The limits that apply to the composition of a deck in one format.
+///
+/// One row per format, so that every limit is visible in one place and a
+/// corrected limit is a data change rather than a code change (design D4).
+model DeckFormatRule {
+  formatId String     @id @db.Uuid
+  format   DeckFormat @relation("FormatRule", fields: [formatId], references: [id], onDelete: Cascade)
+
+  maxCreatures     Int
+  maxBattlegear    Int
+  maxAttacks       Int
+  maxBuildPoints   Int
+  maxCopiesPerCard Int
+  maxLocations     Int
+
+  @@map("deck_format_rule")
+}
+
+/// The card types a format permits in a deck.
+model DeckFormatCardType {
+  formatId   String     @db.Uuid
+  format     DeckFormat @relation("FormatPermittedTypes", fields: [formatId], references: [id], onDelete: Cascade)
+  cardTypeId String     @db.Uuid
+  cardType   CardType   @relation("PermittedCardType", fields: [cardTypeId], references: [id], onDelete: Cascade)
+
+  @@id([formatId, cardTypeId])
+  @@index([cardTypeId])
+  @@map("deck_format_card_type")
+}
+
+/// Whether a deck may be read by anyone or only by its owner.
+enum DeckVisibility {
+  private
+  public
+
+  @@map("deck_visibility")
+}
+
+/// A deck builder, owned by one user.
+model Deck {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String  @db.VarChar(120)
+  description String? @db.Text
+
+  formatId String     @db.Uuid
+  format   DeckFormat @relation(fields: [formatId], references: [id], onDelete: Restrict)
+
+  visibility DeckVisibility @default(private)
+
+  ownerId String @db.Uuid
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cards   DeckCard[]
+  ratings DeckRating[]
+
+  @@index([ownerId])
+  @@index([formatId])
+  @@index([visibility])
+  @@map("deck")
+}
+
+/// One card in a deck, with how many copies of it the deck holds.
+///
+/// The entry points at the card DESIGN, not at an edition: legality is a
+/// property of the design, and a reprint is the same card for deckbuilding
+/// (design D1).
+model DeckCard {
+  id String @id @default(uuid()) @db.Uuid
+
+  deckId String @db.Uuid
+  deck   Deck   @relation(fields: [deckId], references: [id], onDelete: Cascade)
+
+  cardId String @db.Uuid
+  card   Card   @relation(fields: [cardId], references: [id], onDelete: Restrict)
+
+  /// How many copies of this card the deck holds.
+  quantity Int @default(1)
+
+  /// The order the entry is shown in.
+  position Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// One entry per card; the copies are held by the quantity.
+  @@unique([deckId, cardId], map: "deck_card_deckId_cardId_key")
+  @@index([cardId])
+  @@map("deck_card")
+}
+
+/// A rating one user gives one public deck.
+model DeckRating {
+  id String @id @default(uuid()) @db.Uuid
+
+  deckId String @db.Uuid
+  deck   Deck   @relation(fields: [deckId], references: [id], onDelete: Cascade)
+
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// A whole number from one to five.
+  score Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// One rating per user and deck: rating again changes the rating.
+  @@unique([userId, deckId], map: "deck_rating_userId_deckId_key")
+  @@index([deckId])
+  @@index([score])
+  @@map("deck_rating")
 }

@@ -30,17 +30,20 @@ API de consulta está a funcionar.
 
 | Componente | Estado |
 |---|---|
-| Schema Prisma (16 tabelas) | Concluído |
+| Schema Prisma (23 tabelas) | Concluído |
 | Migration inicial | Concluído |
 | Dados de referência (37 linhas) | Concluído |
 | Importação das 1.478 cartas | Concluído |
 | Endpoints REST de cartas | Concluído |
 | Boosters (um produto por set) | Concluído |
-| Deck Builder, comunidade, auth | Não iniciado |
+| Autenticação e perfil | Concluído |
+| Deck Builder (baralhos, composição, avaliações) | Concluído |
+| Comunidade (listagem e detalhe) | Concluído |
 
 O formato de resposta está definido e documentado em
 [`api-mock/cards.response.json`](api-mock/cards.response.json) — 100 cartas reais
-no formato que a API devolve.
+no formato que a API devolve. As fixtures são geradas da API a correr com
+`npm run api:mock`, e não escritas à mão.
 
 ---
 
@@ -105,7 +108,14 @@ npm run db:seed
 | `npm run db:import` | Importar as cartas de `mock/` (idempotente) |
 | `npm run db:studio` | Abrir o Prisma Studio |
 | `npm run db:reset` | Apagar, re-migrar e re-seed (destrutivo) |
+| `npm run api:mock` | Regenerar as fixtures de `api-mock/` a partir da API a correr |
 | `npm test` | Correr a suite de testes |
+
+`npm run api:mock` precisa da API a correr (`npm run start:prod`). O script
+assina dois utilizadores de fixture, limpa os baralhos do primeiro, monta um
+baralho com composição e publica-o, e escreve as respostas em `api-mock/`. As
+fixtures são tiradas da API, não escritas à mão, para que o frontend e a
+aplicação mobile contratem com a forma que a API devolve mesmo.
 
 ### O que o seed carrega
 
@@ -118,10 +128,17 @@ Apenas as tabelas de referência, com os valores observados em `mock/*.json`:
 | `tribe` | 6 | OverWorld, UnderWorld, Mipedian, Danian, M'arrillian, Generic |
 | `element` | 4 | Fire, Air, Earth, Water |
 | `card_set` | 16 | DOP, AU, MI, TOTT, FUN, ROTO, ZOTH, SS, PE1, PROMO, PROTO, LR, OP1, FAS, BR, DATA |
+| `deck_format` | 3 | six-vs-six, three-vs-three, one-vs-one |
+| `deck_format_rule` | 3 | Os limites de cada formato |
+| `deck_format_card_type` | 12 | Os tipos de carta que cada formato permite |
 
 O seed não toca em `card` nem em `print` — as cartas são carregadas por
 `npm run db:import`. O seed é idempotente: correr duas vezes não duplica
 linhas nem dá erro.
+
+Os formatos e os seus limites são **dados**, não código: corrigir um limite é
+uma alteração ao seed e um novo `db:seed`, não uma migration nem um
+deployment.
 
 Estes valores ficam deliberadamente ausentes em vez de serem inventados:
 
@@ -382,6 +399,446 @@ nomes chegarem, não é preciso mudar nada.
 
 ---
 
+## Autenticação e perfil
+
+A API tem duas metades: o catálogo, que qualquera lê, e as contas, que pertencem
+a uma pessoa. Tudo o que é de uma pessoa — o seu perfil, os seus baralhos — exige
+uma **credencial**, e a credencial vem do ecrã de entrada da aplicação.
+
+A credencial é um JWT assinado (HS256), sem estado. Carrega o identificador do
+utilizador como `sub` e o nome de utilizador, e expira. Não há logout nem
+revogação: a credencial vive até expirar.
+
+### Configuração
+
+O segredo de assinatura é obrigatório. A aplicação **não arranca sem ele** — um
+segredo por omissão permitiria a qualquer pessoa que lesse o código forjar uma
+credencial para qualquer utilizador.
+
+```bash
+# .env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/chaotic_tcg_pocket?schema=public"
+JWT_SECRET="uma-chave-longa-e-aleatoria"
+JWT_EXPIRES_IN="30d"
+```
+
+| Variável | Default | Notas |
+|---|---|---|
+| `JWT_SECRET` | — | Obrigatória. Sem ela a aplicação não arranca |
+| `JWT_EXPIRES_IN` | `30d` | Número de segundos, ou `30d`, `12h`, `30m`, `60s` |
+| `AUTH_THROTTLE_LIMIT` | `20` | Tentativas de autenticação por janela e por origem |
+| `AUTH_THROTTLE_TTL` | `60000` | Duração da janela, em milissegundos |
+
+### `POST /auth/register`
+
+Cria uma conta e devolve já uma credencial.
+
+| Campo | Tipo | Regras |
+|---|---|---|
+| `username` | texto | Obrigatório, entre 3 e 64 caracteres |
+| `email` | texto | Obrigatório, tem de parecer um endereço |
+| `password` | texto | Obrigatório, pelo menos 8 caracteres |
+
+```bash
+curl -X POST http://localhost:3000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"ana","email":"ana@example.com","password":"umaSenhaLonga"}'
+```
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "tokenType": "Bearer",
+  "expiresIn": 2592000,
+  "user": {
+    "id": "67ae2f4d-6bc8-48bf-92e4-f870ceba27ec",
+    "username": "ana",
+    "email": "ana@example.com",
+    "deckCount": 0,
+    "createdAt": "2026-10-24T16:57:06.500Z"
+  }
+}
+```
+
+O nome de utilizador e o endereço são **únicos**, e a unicidade é decidia sobre a
+forma normalizada: `Ana` e `ana` são o mesmo nome, e o segundo registo é
+rejeitado. A password é guardada apenas como hash (bcrypt, custo 12) e nem a
+resposta nem a linha da base de dados a revelam.
+
+### `POST /auth/login`
+
+```bash
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ana@example.com","password":"umaSenhaLonga"}'
+```
+
+Devolve o mesmo formato do registo. Uma password errada e um endereço que
+ninguém tem são recusados com o **mesmo** erro (`401`, "The email or the
+password is wrong"), para a resposta não revelar se o endereço existe.
+
+### Limite de tentativas
+
+As rotas de registo e de login são limitadas em conjunto: um orçamento de 20
+tentativas por minuto e por endereço de origem, contadas nas duas rotas. Não se
+pode conseguir mais tentativas a dividir o esforço entre elas. Ao ultrapassar o
+limite a resposta é `429`, e nenhuma credencial é emitida — tanto com as
+credenciais certas como com as erradas.
+
+### Credencial nas pedidos
+
+As rotas que exigem uma pessoa levam a credencial num cabeçalho:
+
+```
+Authorization: Bearer <accessToken>
+```
+
+Sem credencial, ou com uma credencial que a aplicação não emitiu, expirada ou
+ adulterada, a resposta é `401` e nenhum dado protegido é devolvido.
+
+### `GET /users/me`
+
+O perfil de quem chama. Não leva `:id`: o perfil é o de quem traz a credencial,
+e não há forma de pedir o de outra pessoa.
+
+```json
+{
+  "id": "67ae2f4d-6bc8-48bf-92e4-f870ceba27ec",
+  "username": "ana",
+  "email": "ana@example.com",
+  "deckCount": 0,
+  "createdAt": "2026-10-24T16:57:06.500Z"
+}
+```
+
+### `PATCH /users/me`
+
+Muda os campos do perfil. Só `username` e `email`; um campo `password` é
+**ignorado** e a password guardada não muda.
+
+```bash
+curl -X PATCH http://localhost:3000/users/me \
+  -H "Authorization: Bearer <accessToken>" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"ana2"}'
+```
+
+Um nome ou um endereço que outra pessoa já tenha é recusado com `400` e o perfil
+fica como estava.
+
+### `GET /users/me/decks`
+
+Os baralhos de quem chama, privados incluídos — esta é a lista do dono. Nunca
+devolve um baralho de outra pessoa.
+
+```json
+{ "data": [ { "id": "...", "name": "...", "...": "..." } ] }
+```
+
+---
+
+## Baralhos
+
+Um baralho pertence a uma pessoa, tem um formato e uma visibilidade, e tem uma
+composição: as cartas que leva, com a quantidade de cópias de cada uma.
+
+Cada pessoa pode ter **até cinco baralhos**. O limite é contado na própria
+linha do utilizador, dentro da mesma transacção que cria o baralho, por isso
+dois pedidos ao mesmo tempo não deixam a pessoa com seis.
+
+```
+POST   /decks
+GET    /decks/:id
+PATCH  /decks/:id
+DELETE /decks/:id
+PUT    /decks/:id/cards
+```
+
+### `POST /decks`
+
+| Campo | Tipo | Regras |
+|---|---|---|
+| `name` | texto | Obrigatório, até 120 caracteres |
+| `description` | texto | Opcional, até 5.000 caracteres |
+| `format` | slug | Obrigatório: `six-vs-six`, `three-vs-three`, `one-vs-one` |
+| `visibility` | `private` \| `public` | Opcional, `private` por omissão |
+
+O dono vem da credencial. Um `ownerId` no corpo é **ignorado** — não é lido.
+
+```bash
+curl -X POST http://localhost:3000/decks \
+  -H "Authorization: Bearer <accessToken>" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Meu baralho","format":"six-vs-six","visibility":"private"}'
+```
+
+```json
+{
+  "id": "220be421-503a-4f33-8c55-7ad4d530940e",
+  "name": "Meu baralho",
+  "description": null,
+  "format": { "slug": "six-vs-six", "name": "6v6" },
+  "visibility": "private",
+  "owner": { "id": "...", "username": "ana" },
+  "cardCount": 0,
+  "rating": { "average": null, "count": 0 },
+  "createdAt": "2026-10-24T17:12:19.789Z",
+  "updatedAt": "2026-10-24T17:12:19.789Z",
+  "cards": []
+}
+```
+
+Um formato desconhecido, uma visibilidade desconhecida ou um nome em falta são
+recusados com `400`, e a mensagem diz qual o campo.
+
+### `GET /decks/:id`
+
+O dono lê o seu baralho, privado ou público. Qualquer outra pessoa só o lê se
+for público.
+
+Um baralho privado pedido por outra pessoa é recusado com **`404`**, e não com
+`403`: um `403` confirmaria que o baralho existe, que é exactamente a
+informação que a visibilidade existe para esconder. O mesmo vale para um `id`
+que não corresponde a nada.
+
+### `PATCH /decks/:id`
+
+Muda `name`, `description`, `format` e `visibility`. Só o dono pode mudar um
+baralho:
+
+- outro utilizador a mudar um baralho **público** recebe `403` — a existência
+  do baralho já é pública;
+- outro utilizador a mudar um baralho **privado** recebe `404`, pelo mesmo
+  motivo acima.
+
+Mudar o formato é verificado contra as regras do formato para onde se muda. Se a
+composição as viola, o pedido é recusado com `400` e o baralho **mantém o
+formato anterior**.
+
+### `DELETE /decks/:id`
+
+Apaga o baralho, a composição e as avaliações. O contador do dono desce na
+mesma transacção, para que possa voltar a criar baralhos. O catálogo de cartas
+não é tocado.
+
+### `PUT /decks/:id/cards`
+
+Substitui a composição inteira.
+
+```json
+{
+  "cards": [
+    { "cardId": "00651b23-f67d-418e-96ac-abf2727617d8", "quantity": 2, "position": 0 },
+    { "cardId": "0275480b-de40-44e2-804c-91897096c2d2", "quantity": 1, "position": 1 }
+  ]
+}
+```
+
+| Campo | Tipo | Regras |
+|---|---|---|
+| `cards` | array | Opcional; `[]` esvazia o baralho |
+| `cards[].cardId` | uuid | Obrigatório — o **desenho** da carta, não a edição |
+| `cards[].quantity` | inteiro >= 1 | Obrigatório — as cópias que o baralho leva |
+| `cards[].position` | inteiro >= 0 | Opcional — a ordem; por omissão, a ordem de chegada |
+
+A composição é **validada por inteiro antes de ser escrita**. Se for recusada,
+o baralho fica exactamente como estava — nenhuma parte da composição nova é
+guardada. Duas entradas para a mesma carta são recusadas: as cópias de uma carta
+vivem na `quantity` de uma só entrada.
+
+As cartas de um baralho são apresentadas exactamente como as de `GET /cards`:
+mesmos atributos, mesmos valores de referência, mesma imagem.
+
+---
+
+## As regras de um formato
+
+Os limites de cada formato são **dados**, não código. Vêm da tabela
+`deck_format_rule` e são escritos pelo seed, por isso corrigir um limite é uma
+alteração ao seed e um `npm run db:seed` — nem código, nem migration, nem
+deployment.
+
+| Limite | six-vs-six | three-vs-three | one-vs-one |
+|---|---|---|---|
+| Criaturas | 6 | 3 | 1 |
+| Battlegear | 6 | 3 | 1 |
+| Ataques | 20 | 20 | 20 |
+| Pontos de construção | 20 | 20 | 20 |
+| Cópias de uma carta | 2 | 2 | 2 |
+| Locations | 10 | 10 | 10 |
+| Tipos permitidos | creature, attack, battlegear, mugic, location | idem | idem |
+
+Os valores foram confirmados contra as regras oficiais do jogo: um baralho tem
+uma criatura, um battlegear e um Mugic por criatura, exactamente vinte ataques
+cujo total de pontos de construção não passa de vinte, exactamente dez locations
+e no máximo duas cartas com o mesmo nome.
+
+A **allowance de Mugic** não está na tabela: é derivada das criaturas do próprio
+baralho. Cada criatura traz `mugicCounters`, e a allowance é a soma desses
+contadores de todas as cópias de criatura do baralho. Uma criatura sem
+contadores não dá allowance nenhuma.
+
+Um **battlegear leal** — aquele que tem uma tribo leal — só pode estar num
+baralho que tenha uma criatura dessa tribo. A comparação é feita pela tribo: a
+tribo `generic` é uma tribo como outra qualquer e não substitui nenhuma.
+
+### O que a composição recusa
+
+- uma carta que o catálogo não tem;
+- duas entradas para a mesma carta;
+- uma carta de um tipo que o formato não permite;
+- mais criaturas, mais battlegear, mais ataques ou mais locations do que o
+  formato permite;
+- mais cópias de uma carta do que o formato permite;
+- um total de pontos de construção acima do limite;
+- mais Mugic do que as criaturas do baralho permitem;
+- um battlegear leal sem uma criatura da sua tribo.
+
+Todas as contagens são sobre **cópias**: duas cópias de uma criatura são duas
+criaturas, e duas cópias de um ataque gastam os pontos de construção dele duas
+vezes.
+
+Um ataque sem pontos de construção na fonte conta como zero. É a escolha
+permissiva: dez dos 286 ataques do catálogo não têm pontos na fonte, e recusá-los
+tornaria dez cartas reais inutilizáveis.
+
+### Uma nota sobre o Mugic
+
+As regras oficiais dão ao baralho um Mugic por criatura. Esta API usa o
+contador de Mugic da criatura, que é o campo que o jogo usa para quanto Mugic
+uma criatura aguenta em campo. As duas leituras não são iguais: os contadores
+são a mais apertada das duas, e não são sempre um por criatura. A regra
+implementada é a dos contadores.
+
+---
+
+## Avaliações
+
+Uma avaliação é a nota que uma pessoa dá ao baralho de outra. Há **uma
+avaliação por pessoa e por baralho**: dar uma segunda muda a primeira, não
+acrescenta outra.
+
+```
+PUT    /decks/:id/ratings
+GET    /decks/:id/ratings
+DELETE /decks/:id/ratings
+```
+
+A média, a contagem e a distribuição são **derivadas das avaliações** a cada
+leitura. Nenhum número é guardado no baralho, por isso não pode haver uma
+média que discorde das avaliações que a produziram.
+
+### `PUT /decks/:id/ratings`
+
+```bash
+curl -X PUT http://localhost:3000/decks/<id>/ratings \
+  -H "Authorization: Bearer <accessToken>" \
+  -H "Content-Type: application/json" \
+  -d '{"score":4}'
+```
+
+| Campo | Tipo | Regras |
+|---|---|---|
+| `score` | inteiro entre 1 e 5 | Obrigatório |
+
+Quem avalia o próprio baralho é recusado com `403`. Quem tenta avaliar o
+baralho privado de outra pessoa é recusado com `404` — o baralho não é visível,
+e o `404` não confirma que ele existe. Sem credencial, a resposta é `401`.
+
+### `GET /decks/:id/ratings`
+
+Esta rota é aberta a qualquer pessoa: a média, a contagem e a distribuição não são
+sobre uma pessoa em particular.
+
+```json
+{
+  "deckId": "0c87f6bc-d9e4-4a00-b4b8-7a053dc0cb73",
+  "average": 4,
+  "count": 2,
+  "distribution": { "3": 1, "5": 1 },
+  "myRating": 5
+}
+```
+
+A distribuição traz só as notas que existem: um baralho sem avaliações tem uma
+distribuição vazia, e a média é `null` com a contagem a `0`. A `myRating` é a
+nota de quem chama, e é `null` quando não há credencial ou quando quem chama
+ainda não avaliou.
+
+### `DELETE /decks/:id/ratings`
+
+Retira a avaliação de quem chama. A avaliação de outra pessoa não é encontrada
+e continua lá.
+
+---
+
+## A comunidade
+
+A comunidade é o que os jogadores partilham: os baralhos que foram tornados
+públicos. Estas rotas são abertas a qualquer pessoa — um baralho que foi tornado público é
+público.
+
+```
+GET /community/decks
+GET /community/decks/:id
+```
+
+### `GET /community/decks`
+
+A listagem dos baralhos públicos. Cada entrada traz o **resumo** do baralho e
+nunca a composição: um baralho leva algumas dezenas de cartas e a listagem é
+uma página de muitos baralhos.
+
+| Parâmetro | Tipo | Default | Notas |
+|---|---|---|---|
+| `page` | inteiro >= 1 | `1` | Página atual |
+| `pageSize` | inteiro entre 1 e 100 | `20` | Máximo 100 |
+| `query` | texto | — | Fragmento do **nome** do baralho, sem distinguir maiúsculas |
+| `format` | slug | — | `six-vs-six`, `three-vs-three`, `one-vs-one` |
+| `orderBy` | `created` \| `rating` \| `ratings` | `created` | Ver abaixo |
+
+```json
+{
+  "data": [
+    {
+      "id": "419b98e0-1f0e-450d-b1c3-5e82150687e3",
+      "name": "Publico",
+      "description": null,
+      "format": { "slug": "six-vs-six", "name": "6v6" },
+      "visibility": "public",
+      "owner": { "id": "...", "username": "ana" },
+      "cardCount": 12,
+      "rating": { "average": 4, "count": 3 },
+      "createdAt": "2026-10-24T17:38:20.182Z",
+      "updatedAt": "2026-10-24T17:38:20.182Z"
+    }
+  ],
+  "meta": { "page": 1, "pageSize": 20, "total": 7, "totalPages": 1 }
+}
+```
+
+As três ordenações:
+
+| `orderBy` | Ordem |
+|---|---|
+| `created` | Do mais recente para o mais antigo |
+| `rating` | Da média mais alta para a mais baixa; os baralhos sem avaliação ficam no fim |
+| `ratings` | Do mais avaliado para o menos avaliado |
+
+Um formato que o sistema não conhece é recusado com `400` — a listagem não
+volta resultados sem filtro em silêncio. O mesmo vale para uma `orderBy` que
+não seja uma das três.
+
+Um baralho privado **nunca** aparece na listagem, seja qual for a busca ou o
+filtro.
+
+### `GET /community/decks/:id`
+
+Um baralho público com a composição e o nome do dono. Um baralho privado é
+recusado com `404`, o mesmo que um baralho que não existe.
+
+---
+
 ## Dados de origem
 
 A pasta [`mock/`](mock/) contém os dados brutos do jogo, extraídos de outra
@@ -411,7 +868,15 @@ API, para o frontend poder desenvolver antes dos endpoints existirem.
 
 - Explorador de boosters (precisa de uma fonte de dados que ainda não existe).
 - Migração das imagens de `i.imgur.com` para S3.
-- Deck Builder, coleção pessoal, comunidade, autenticação.
+- Coleção pessoal (baralhos guardados além do limite de cinco).
+- As restrições de carta que as regras oficiais também impõem e que o
+  construtor ainda não aplica: uma carta **Unique** só pode aparecer uma vez
+  (o limite geral é duas), só pode haver uma carta **Legendary** em todo o
+  baralho, e uma criatura **Loyal** só pode estar num baralho com uma criatura
+  da sua tribo — a última espelha a regra que já vale para o Battlegear. Os
+  dados já estão na base (`card.isUnique`, `creature_profile.isLegendary`,
+  `creature_profile.isLoyal`), por isso cada uma delas é uma pequena adição ao
+  validador.
 
 ---
 

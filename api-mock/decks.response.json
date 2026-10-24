@@ -1,0 +1,628 @@
+{
+  "id": "658c0178-db6e-4f88-96dd-b6dee2827aa7",
+  "name": "Baralho de exemplo",
+  "description": "Baralho de exemplo para as fixtures da API.",
+  "format": {
+    "slug": "six-vs-six",
+    "name": "6v6"
+  },
+  "visibility": "public",
+  "owner": {
+    "id": "890cbede-9aeb-49b8-b511-1d2b86bee7f2",
+    "username": "fixture-owner"
+  },
+  "cardCount": 11,
+  "rating": {
+    "average": 4,
+    "count": 1
+  },
+  "createdAt": "2026-10-24T18:00:14.120Z",
+  "updatedAt": "2026-10-24T18:00:15.062Z",
+  "cards": [
+    {
+      "card": {
+        "id": "6c733c61-5b13-4530-9cc8-517523ec3c14",
+        "code": "creature-unused-aah-terai",
+        "name": "(Unused) Aah'terai",
+        "cardType": {
+          "slug": "creature",
+          "name": "Creatures"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": "Emilio Lopez",
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": {
+          "tribe": {
+            "slug": "marrillian",
+            "name": "M'arrillian"
+          },
+          "courage": null,
+          "power": null,
+          "wisdom": null,
+          "speed": null,
+          "energy": null,
+          "mugicCounters": null,
+          "gender": null,
+          "isBrainwashed": false,
+          "brainwashedEffect": null,
+          "isLoyal": false,
+          "isLegendary": false
+        },
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "cd67caee-6b7b-44ed-9acc-5d9d055af524",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1359WgPyGrcv2vIPQ9wK_4n4Oxglbtnff",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": "https://i.imgur.com/cnl3du1.jpeg",
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 0
+    },
+    {
+      "card": {
+        "id": "cc812cff-ff04-49fb-9ee2-4c8c2947eef4",
+        "code": "creature-unused-ahnem",
+        "name": "(Unused) Ahnem",
+        "cardType": {
+          "slug": "creature",
+          "name": "Creatures"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": "Adrian Barrios, Axer",
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": {
+          "tribe": {
+            "slug": "mipedian",
+            "name": "Mipedian"
+          },
+          "courage": null,
+          "power": null,
+          "wisdom": null,
+          "speed": null,
+          "energy": null,
+          "mugicCounters": null,
+          "gender": null,
+          "isBrainwashed": false,
+          "brainwashedEffect": null,
+          "isLoyal": false,
+          "isLegendary": false
+        },
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "e915df47-fd10-4ef5-ad79-9344cc6ff8a6",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1juoQz9wWm9uP-y-47wJVm9U6JwfiOv0B",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": "https://i.imgur.com/5aL0qTm.jpeg",
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 1
+    },
+    {
+      "card": {
+        "id": "7bcec4ea-75e4-40ad-bc3b-4132f9b97aa3",
+        "code": "creature-unused-aisgarr",
+        "name": "(Unused) Aisgarr",
+        "cardType": {
+          "slug": "creature",
+          "name": "Creatures"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": "Khary Randolph, Etienne St Laurent",
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": {
+          "tribe": {
+            "slug": "overworld",
+            "name": "OverWorld"
+          },
+          "courage": null,
+          "power": null,
+          "wisdom": null,
+          "speed": null,
+          "energy": null,
+          "mugicCounters": null,
+          "gender": null,
+          "isBrainwashed": false,
+          "brainwashedEffect": null,
+          "isLoyal": false,
+          "isLegendary": false
+        },
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "d55c33bc-5036-42f4-9829-a4e277f9686a",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1SYg3u8tEi7HNOUoBV9GisD2Fde79RpzA",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": "https://i.imgur.com/7XWwxr9.jpeg",
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 2
+    },
+    {
+      "card": {
+        "id": "2060c81f-aaa5-47ab-9bb6-8f2effb3cb2f",
+        "code": "creature-unused-akwi",
+        "name": "(Unused) Akwi",
+        "cardType": {
+          "slug": "creature",
+          "name": "Creatures"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": "Keith Conroy, Axer",
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": {
+          "tribe": {
+            "slug": "overworld",
+            "name": "OverWorld"
+          },
+          "courage": null,
+          "power": null,
+          "wisdom": null,
+          "speed": null,
+          "energy": null,
+          "mugicCounters": null,
+          "gender": null,
+          "isBrainwashed": false,
+          "brainwashedEffect": null,
+          "isLoyal": false,
+          "isLegendary": false
+        },
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "e71638f0-6339-4576-a44f-f5fb9a021109",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1x9Pdj6Bgymh8XS-wldfb6NltXQOg12qN",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": "https://i.imgur.com/pcktz51.jpeg",
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 3
+    },
+    {
+      "card": {
+        "id": "b551f0a0-95d4-4db1-9cad-696ceb1fd7c9",
+        "code": "creature-unused-aliecs",
+        "name": "(Unused) Aliecs",
+        "cardType": {
+          "slug": "creature",
+          "name": "Creatures"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": "Khary Randolph, Jimmy Tran",
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": {
+          "tribe": {
+            "slug": "mipedian",
+            "name": "Mipedian"
+          },
+          "courage": null,
+          "power": null,
+          "wisdom": null,
+          "speed": null,
+          "energy": null,
+          "mugicCounters": null,
+          "gender": null,
+          "isBrainwashed": false,
+          "brainwashedEffect": null,
+          "isLoyal": false,
+          "isLegendary": false
+        },
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "7691fbfb-c833-4456-94ce-e5ffebe3133e",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1gpRgOsJZjlCo3veRWC57KPwMPKfxXp6h",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": "https://i.imgur.com/4C2dHAH.png",
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 4
+    },
+    {
+      "card": {
+        "id": "3dc2c327-6f28-4d28-9c33-43517c5df99f",
+        "code": "creature-unused-aztrolar",
+        "name": "(Unused) Aztrolar",
+        "cardType": {
+          "slug": "creature",
+          "name": "Creatures"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": "Andrew Bradshaw, Jimmy Tran",
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": {
+          "tribe": {
+            "slug": "danian",
+            "name": "Danian"
+          },
+          "courage": null,
+          "power": null,
+          "wisdom": null,
+          "speed": null,
+          "energy": null,
+          "mugicCounters": null,
+          "gender": null,
+          "isBrainwashed": false,
+          "brainwashedEffect": null,
+          "isLoyal": false,
+          "isLegendary": false
+        },
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "092cfadc-6547-496d-ab98-4294ff0202cd",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1dv0sEzQhImrGW8IER7_6y_Yb5O-2HnUr",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": "https://i.imgur.com/1pr6q6P.jpeg",
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 5
+    },
+    {
+      "card": {
+        "id": "8d45d370-4584-489e-801b-19123dfb5e92",
+        "code": "attack-unused-ancestral-anthem",
+        "name": "(Unused) Ancestral Anthem",
+        "cardType": {
+          "slug": "attack",
+          "name": "Attacks"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": null,
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": null,
+        "attackProfile": {
+          "buildPoints": null,
+          "baseDamage": null
+        },
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "95128d48-92d6-4a7a-becb-1a612613b52b",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1ItuqeAz-Aar8zsRIwzEeOLwtFXew5PfZ",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": null,
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 6
+    },
+    {
+      "card": {
+        "id": "2a538af4-0a8f-4f77-a084-dbef572e1326",
+        "code": "attack-unused-ancestral-assult",
+        "name": "(Unused) Ancestral Assult",
+        "cardType": {
+          "slug": "attack",
+          "name": "Attacks"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": null,
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": null,
+        "attackProfile": {
+          "buildPoints": null,
+          "baseDamage": null
+        },
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "e5f25aac-8944-442a-922c-0b361df8a168",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1Qj-w0vTW3jy7nYPdx7L6x0DRMun7cOcn",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": null,
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 7
+    },
+    {
+      "card": {
+        "id": "226231a5-6fa4-4cb1-8ff5-2b937fbc3fb5",
+        "code": "location-unused-aszil-s-throne-room",
+        "name": "(Unused) Aszil's Throne Room",
+        "cardType": {
+          "slug": "location",
+          "name": "Locations"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": "HotShots VFX",
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": null,
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": {
+          "initiative": null
+        },
+        "prints": [
+          {
+            "id": "b7b157b7-4483-40aa-9565-1fef3e2d6c34",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1ejpqer6fPQ2ybV2cL0Y5w9adXpdJpMh_",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": "https://i.imgur.com/PHHdHpt.jpg",
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 8
+    },
+    {
+      "card": {
+        "id": "8e558c3b-0533-4dfc-bc70-ab26ffbdb685",
+        "code": "location-unused-bodal-s-workshop",
+        "name": "(Unused) Bodal's Workshop",
+        "cardType": {
+          "slug": "location",
+          "name": "Locations"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": null,
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": null,
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": null,
+        "locationProfile": {
+          "initiative": null
+        },
+        "prints": [
+          {
+            "id": "9ceb2184-8939-4215-80dc-71101a254730",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1vEq62TTxVMX0-9O0QIZX5PFFwcvgzcmQ",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": null,
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 9
+    },
+    {
+      "card": {
+        "id": "656564c1-e651-4127-8772-fcf93204d2c2",
+        "code": "battlegear-unused-ancestral-parasite",
+        "name": "(Unused) Ancestral Parasite",
+        "cardType": {
+          "slug": "battlegear",
+          "name": "Battlegear"
+        },
+        "ability": null,
+        "flavorText": null,
+        "artist": null,
+        "exclusive": null,
+        "isUnique": false,
+        "isAnimated": false,
+        "isActive": true,
+        "elements": [],
+        "creatureProfile": null,
+        "attackProfile": null,
+        "mugicProfile": null,
+        "battlegearProfile": {
+          "isLoyal": false,
+          "isLegendary": false,
+          "loyalTribe": null
+        },
+        "locationProfile": null,
+        "prints": [
+          {
+            "id": "3c775d38-1f17-415f-95f0-582836022bf0",
+            "collectorNumber": null,
+            "sourceCollectorNumber": null,
+            "set": null,
+            "rarity": null,
+            "imageAssetId": null,
+            "thumbAssetId": null,
+            "splashAssetId": "1tHukZ0BouuxNb8rO0s4XeDgPXcRs1-q2",
+            "imageAltAssetId": null,
+            "imageAlt2AssetId": null,
+            "avatarAssetId": null,
+            "animatedAssetId": null,
+            "imageUrl": null,
+            "imageFullUrl": null,
+            "imageAvatarUrl": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "position": 10
+    }
+  ]
+}
