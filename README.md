@@ -35,6 +35,7 @@ API de consulta está a funcionar.
 | Dados de referência (37 linhas) | Concluído |
 | Importação das 1.478 cartas | Concluído |
 | Endpoints REST de cartas | Concluído |
+| Boosters (um produto por set) | Concluído |
 | Deck Builder, comunidade, auth | Não iniciado |
 
 O formato de resposta está definido e documentado em
@@ -314,6 +315,70 @@ criatura e no perfil de Mugic.
 Por agora as imagens são só URLs (todas em `i.imgur.com`). A migração para S3 é
 uma mudança à parte; as colunas `*_asset_id` e `*_url` de `print` já guardam as
 duas formas.
+
+---
+
+## Boosters
+
+Um booster é o **produto de um set**. A fonte não tem dados de booster, pack ou
+produto: os 46 campos do ficheiro de origem só têm `set` como informação de
+empacotamento. Por isso o catálogo regista um booster por set, e o conteúdo de
+um booster é resolvido por JOIN quando um pedido chega.
+
+```
+GET /boosters
+  data: [{ id, code, name, set: { code, name }, cardCount }]
+  meta: { page, pageSize, total, totalPages }
+
+GET /boosters/:id
+  { id, code, name, set: { code, name }, cardCount, cards: [ <formato de carta> ] }
+```
+
+A listagem traz o booster e quantas cartas tem, não as cartas: o set com mais
+cartas tem 246, por isso listar todos os boosters com o conteúdo seria levar o
+catálogo inteiro numa resposta.
+
+| Parâmetro | Endpoint | Tipo | Default | Notas |
+|---|---|---|---|---|
+| `page` | ambos | inteiro >= 1 | `1` | Página atual |
+| `pageSize` | ambos | inteiro entre 1 e 100 | `20` | Máximo 100 |
+| `query` | listagem | texto | — | Fragmento do **código** ou do nome, sem distinguir maiúsculas |
+| `set` | listagem | código | — | Só o booster desse set |
+| `set` | detalhe | código | — | Só as cartas do booster que **também** existem nesse set |
+| `name` | detalhe | texto | — | Filtra as cartas do booster |
+| `type` | detalhe | slug | — | `creature`, `attack`, `mugic`, `battlegear`, `location` |
+| `tribe` | detalhe | slug | — | `overworld`, `underworld`, `mipedian`, `danian`, `marrillian`, `generic` |
+| `rarity` | detalhe | slug | — | A raridade **da edição dentro deste booster** |
+
+As cartas de um booster são apresentadas exactamente como as de `GET /cards` —
+mesmos atributos, mesmos valores de referência, mesma imagem — com uma
+diferença deliberada: só é listada a edição **dentro desse booster**. As
+edições da mesma carta noutros sets não são conteúdo do produto.
+
+Essa regra não tem excepção: mesmo com `?set=` a apontar para outro set, cada
+carta devolvida carrega a edição **do booster**, e a edição do outro set
+serve apenas para escolher quais cartas ficam. Uma carta nunca aparece sem
+edição.
+
+`cardCount` é sempre o total do booster. Se um filtro reduzir as cartas, o
+total continua a ser o do booster e a lista devolvida é a parte que passou o
+filtro.
+
+### O que um booster não afirma
+
+- **Quantidades e probabilidades de sorteio.** Nenhuma fonte as dá, e a tabela
+  que as suportaria está vazia. A API não as menciona.
+- **Uma composição armazenada.** `booster_card` fica vazia: o conteúdo é
+  resolvido por JOIN, não escrito. Isto mantém o requisito da spec
+  `card-catalog` — *"Booster composition is never inferred"* — satisfeito, e
+  nunca lê a relação de reimpressão entre sets como conteúdo de pack.
+- **77 cartas.** As 1.478 prints têm 1.401 com set; as outras 77 não têm set
+  nem número de colecionador, e por isso não pertencem a nenhum booster. Nada
+  as inventou um produto: continuam acessíveis por `GET /cards`.
+
+O nome de exibição de um booster é o seu código, porque a fonte não tem nomes
+legíveis de set (`card_set.name` também é nulo, pelo mesmo motivo). Quando os
+nomes chegarem, não é preciso mudar nada.
 
 ---
 

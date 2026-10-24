@@ -65,9 +65,13 @@ const ELEMENTS = [
   { slug: 'water', name: 'Water' },
 ];
 
-// --- Card sets (16) ---------------------------------------------------------
+// --- Card sets (16) and boosters (16) ---------------------------------------
 // No human-readable expansion names exist in the source, so `name` stays null.
 // releaseDate stays null: no date field exists in any mock file (design D9).
+//
+// Each set also gets one booster: the set's product. A booster's contents are
+// resolved at request time by joining its set, so no composition row is written
+// — `booster_card` stays empty (design D1, D2).
 const CARD_SETS = [
   'DOP', 'AU', 'MI', 'TOTT', 'FUN', 'ROTO', 'ZOTH', 'SS',
   'PE1', 'PROMO', 'PROTO', 'LR', 'OP1', 'FAS', 'BR', 'DATA',
@@ -87,20 +91,44 @@ async function main() {
     await prisma.element.upsert({ where: { slug: row.slug }, update: row, create: row });
   }
   for (const row of CARD_SETS) {
-    await prisma.cardSet.upsert({ where: { code: row.code }, update: row, create: row });
+    const set = await prisma.cardSet.upsert({
+      where: { code: row.code },
+      update: row,
+      create: row,
+    });
+    // The booster's display name stays null for the same reason the set's does:
+    // no source provides one. The API falls back to the code.
+    await prisma.booster.upsert({
+      where: { code: row.code },
+      update: { setId: set.id, name: set.name },
+      create: { code: row.code, name: set.name, setId: set.id },
+    });
   }
 
-  const [cardTypes, rarities, tribes, elements, cardSets, cards, prints] =
-    await Promise.all([
-      prisma.cardType.count(),
-      prisma.rarity.count(),
-      prisma.tribe.count(),
-      prisma.element.count(),
-      prisma.cardSet.count(),
-      // These two must stay empty — no card import happens in this change.
-      prisma.card.count(),
-      prisma.print.count(),
-    ]);
+  const [
+    cardTypes,
+    rarities,
+    tribes,
+    elements,
+    cardSets,
+    boosters,
+    boosterCards,
+    cards,
+    prints,
+  ] = await Promise.all([
+    prisma.cardType.count(),
+    prisma.rarity.count(),
+    prisma.tribe.count(),
+    prisma.element.count(),
+    prisma.cardSet.count(),
+    prisma.booster.count(),
+    // The composition table stays empty: a booster's contents are resolved at
+    // request time, never stored (design D2).
+    prisma.boosterCard.count(),
+    // The seed never loads card data — `npm run db:import` does that.
+    prisma.card.count(),
+    prisma.print.count(),
+  ]);
 
   console.log('Reference data seeded:');
   console.log(`  card_type   ${cardTypes} (expected 5)`);
@@ -108,8 +136,10 @@ async function main() {
   console.log(`  tribe       ${tribes} (expected 6)`);
   console.log(`  element     ${elements} (expected 4)`);
   console.log(`  card_set    ${cardSets} (expected 16)`);
-  console.log(`  card        ${cards} (expected 0)`);
-  console.log(`  print       ${prints} (expected 0)`);
+  console.log(`  booster     ${boosters} (expected 16)`);
+  console.log(`  booster_card ${boosterCards} (expected 0)`);
+  console.log(`  card        ${cards}`);
+  console.log(`  print       ${prints}`);
 }
 
 main()

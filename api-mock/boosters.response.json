@@ -1,0 +1,170 @@
+{
+  "data": [
+    {
+      "id": "838ca6ec-ec63-4b61-8742-5b8a4c0839d5",
+      "code": "AU",
+      "name": "AU",
+      "set": {
+        "code": "AU",
+        "name": null
+      },
+      "cardCount": 246
+    },
+    {
+      "id": "49917d1d-a033-49cf-8310-582a3c9c6350",
+      "code": "BR",
+      "name": "BR",
+      "set": {
+        "code": "BR",
+        "name": null
+      },
+      "cardCount": 11
+    },
+    {
+      "id": "32db6414-b12c-4289-b9a4-5b1f94731612",
+      "code": "DATA",
+      "name": "DATA",
+      "set": {
+        "code": "DATA",
+        "name": null
+      },
+      "cardCount": 5
+    },
+    {
+      "id": "376127ce-7484-4c5d-9fa0-cb0b022e5acc",
+      "code": "DOP",
+      "name": "DOP",
+      "set": {
+        "code": "DOP",
+        "name": null
+      },
+      "cardCount": 234
+    },
+    {
+      "id": "1a44fbe8-6847-48ed-af26-16870a051a54",
+      "code": "FAS",
+      "name": "FAS",
+      "set": {
+        "code": "FAS",
+        "name": null
+      },
+      "cardCount": 17
+    },
+    {
+      "id": "d084c63c-b37d-4867-bbe7-102ab2cc453c",
+      "code": "FUN",
+      "name": "FUN",
+      "set": {
+        "code": "FUN",
+        "name": null
+      },
+      "cardCount": 102
+    },
+    {
+      "id": "e7b7fb99-9195-476b-be3e-43fe65736837",
+      "code": "LR",
+      "name": "LR",
+      "set": {
+        "code": "LR",
+        "name": null
+      },
+      "cardCount": 20
+    },
+    {
+      "id": "0fa2c0d5-bcc1-4a05-b353-f9cb13b24ead",
+      "code": "MI",
+      "name": "MI",
+      "set": {
+        "code": "MI",
+        "name": null
+      },
+      "cardCount": 223
+    },
+    {
+      "id": "864c3e79-febe-433e-9dcf-2a86ecfe407c",
+      "code": "OP1",
+      "name": "OP1",
+      "set": {
+        "code": "OP1",
+        "name": null
+      },
+      "cardCount": 20
+    },
+    {
+      "id": "60b0fe94-5c7f-4c77-8760-daa9b99ffd36",
+      "code": "PE1",
+      "name": "PE1",
+      "set": {
+        "code": "PE1",
+        "name": null
+      },
+      "cardCount": 70
+    },
+    {
+      "id": "216114fb-bd7a-478e-b292-e2514fd3e29f",
+      "code": "PROMO",
+      "name": "PROMO",
+      "set": {
+        "code": "PROMO",
+        "name": null
+      },
+      "cardCount": 30
+    },
+    {
+      "id": "38a357bf-3a5c-4d58-9652-8e56aa8591ac",
+      "code": "PROTO",
+      "name": "PROTO",
+      "set": {
+        "code": "PROTO",
+        "name": null
+      },
+      "cardCount": 20
+    },
+    {
+      "id": "16bb2bc0-71ad-45c4-afc4-9b0c1e506898",
+      "code": "ROTO",
+      "name": "ROTO",
+      "set": {
+        "code": "ROTO",
+        "name": null
+      },
+      "cardCount": 101
+    },
+    {
+      "id": "0da262d4-d0cb-49ac-ae55-e3e9aae37230",
+      "code": "SS",
+      "name": "SS",
+      "set": {
+        "code": "SS",
+        "name": null
+      },
+      "cardCount": 100
+    },
+    {
+      "id": "947de5af-ae11-4b51-bce3-2dca1258085c",
+      "code": "TOTT",
+      "name": "TOTT",
+      "set": {
+        "code": "TOTT",
+        "name": null
+      },
+      "cardCount": 102
+    },
+    {
+      "id": "71b6c421-0fd4-4c1f-b77d-b8c112ff32a9",
+      "code": "ZOTH",
+      "name": "ZOTH",
+      "set": {
+        "code": "ZOTH",
+        "name": null
+      },
+      "cardCount": 100
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "pageSize": 100,
+    "total": 16,
+    "totalPages": 1
+  }
+}
