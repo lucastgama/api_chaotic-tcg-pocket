@@ -1,0 +1,136 @@
+{
+  "data": [
+    {
+      "id": "658c0178-db6e-4f88-96dd-b6dee2827aa7",
+      "name": "Baralho de exemplo",
+      "description": "Baralho de exemplo para as fixtures da API.",
+      "format": {
+        "slug": "six-vs-six",
+        "name": "6v6"
+      },
+      "visibility": "public",
+      "owner": {
+        "id": "890cbede-9aeb-49b8-b511-1d2b86bee7f2",
+        "username": "fixture-owner"
+      },
+      "cardCount": 11,
+      "rating": {
+        "average": 4,
+        "count": 1
+      },
+      "createdAt": "2026-10-24T18:00:14.120Z",
+      "updatedAt": "2026-10-24T18:00:15.062Z"
+    },
+    {
+      "id": "acdd40b4-3e7a-4125-8c7c-94469321d846",
+      "name": "Baralho do fluxo",
+      "description": "Baralho criado pelo teste de integracao",
+      "format": {
+        "slug": "six-vs-six",
+        "name": "6v6"
+      },
+      "visibility": "public",
+      "owner": {
+        "id": "f553b24a-2024-467c-b023-16b693b6546a",
+        "username": "fluxo-dono-mvmp8s3q"
+      },
+      "cardCount": 7,
+      "rating": {
+        "average": null,
+        "count": 0
+      },
+      "createdAt": "2026-10-24T17:55:22.448Z",
+      "updatedAt": "2026-10-24T17:55:22.750Z"
+    },
+    {
+      "id": "e4a93036-3656-4bb3-a375-fcc97fe00806",
+      "name": "Baralho do fluxo",
+      "description": "Baralho criado pelo teste de integracao",
+      "format": {
+        "slug": "six-vs-six",
+        "name": "6v6"
+      },
+      "visibility": "public",
+      "owner": {
+        "id": "d39eeae9-6c9a-4d79-adb2-6091b25b19fd",
+        "username": "fluxo-dono-mvmp888i"
+      },
+      "cardCount": 7,
+      "rating": {
+        "average": null,
+        "count": 0
+      },
+      "createdAt": "2026-10-24T17:54:57.252Z",
+      "updatedAt": "2026-10-24T17:54:58.425Z"
+    },
+    {
+      "id": "419b98e0-1f0e-450d-b1c3-5e82150687e3",
+      "name": "Publico",
+      "description": null,
+      "format": {
+        "slug": "six-vs-six",
+        "name": "6v6"
+      },
+      "visibility": "public",
+      "owner": {
+        "id": "5fa11e15-4e44-4438-b2a0-8090c0d7784b",
+        "username": "ana-24724"
+      },
+      "cardCount": 0,
+      "rating": {
+        "average": 3,
+        "count": 1
+      },
+      "createdAt": "2026-10-24T17:38:20.182Z",
+      "updatedAt": "2026-10-24T17:38:20.182Z"
+    },
+    {
+      "id": "0c87f6bc-d9e4-4a00-b4b8-7a053dc0cb73",
+      "name": "Deck avaliado",
+      "description": null,
+      "format": {
+        "slug": "six-vs-six",
+        "name": "6v6"
+      },
+      "visibility": "public",
+      "owner": {
+        "id": "e5a9bae7-f8af-4a31-b65e-606464ba675b",
+        "username": "ana-30880"
+      },
+      "cardCount": 0,
+      "rating": {
+        "average": 4,
+        "count": 1
+      },
+      "createdAt": "2026-10-24T17:38:09.499Z",
+      "updatedAt": "2026-10-24T17:38:09.499Z"
+    },
+    {
+      "id": "e6dcda1c-0ce3-4f31-b823-87605a60d8ec",
+      "name": "Deck 5",
+      "description": null,
+      "format": {
+        "slug": "three-vs-three",
+        "name": "3v3"
+      },
+      "visibility": "public",
+      "owner": {
+        "id": "67ae2f4d-6bc8-48bf-92e4-f870ceba27ec",
+        "username": "ana2"
+      },
+      "cardCount": 2,
+      "rating": {
+        "average": null,
+        "count": 0
+      },
+      "createdAt": "2026-10-24T17:12:29.603Z",
+      "updatedAt": "2026-10-24T17:14:27.846Z"
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "pageSize": 20,
+    "total": 6,
+    "totalPages": 1
+  }
+}

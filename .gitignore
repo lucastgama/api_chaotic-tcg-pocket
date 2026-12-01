@@ -3,6 +3,9 @@
 /node_modules
 /build
 
+# Prisma generated client (regenerate with `npx prisma generate`)
+/src/generated
+
 # Logs
 logs
 *.log

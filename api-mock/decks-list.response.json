@@ -1,0 +1,25 @@
+{
+  "data": [
+    {
+      "id": "658c0178-db6e-4f88-96dd-b6dee2827aa7",
+      "name": "Baralho de exemplo",
+      "description": "Baralho de exemplo para as fixtures da API.",
+      "format": {
+        "slug": "six-vs-six",
+        "name": "6v6"
+      },
+      "visibility": "public",
+      "owner": {
+        "id": "890cbede-9aeb-49b8-b511-1d2b86bee7f2",
+        "username": "fixture-owner"
+      },
+      "cardCount": 11,
+      "rating": {
+        "average": 4,
+        "count": 1
+      },
+      "createdAt": "2026-10-24T18:00:14.120Z",
+      "updatedAt": "2026-10-24T18:00:15.062Z"
+    }
+  ]
+}
