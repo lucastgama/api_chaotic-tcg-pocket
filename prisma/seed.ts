@@ -20,6 +20,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
+import { NON_OFFICIAL_SET_CODES } from '../src/common/card-legality';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL as string }),
@@ -66,16 +67,30 @@ const ELEMENTS = [
 ];
 
 // --- Card sets (16) and boosters (16) ---------------------------------------
-// No human-readable expansion names exist in the source, so `name` stays null.
+// The source carries only the set code, so the display names are kept here.
 // releaseDate stays null: no date field exists in any mock file (design D9).
 //
-// Each set also gets one booster: the set's product. A booster's contents are
-// resolved at request time by joining its set, so no composition row is written
-// — `booster_card` stays empty (design D1, D2).
+// Each set also gets one booster: the set's product, named after the set. A
+// booster's contents are resolved at request time by joining its set, so no
+// composition row is written — `booster_card` stays empty (design D1, D2).
 const CARD_SETS = [
-  'DOP', 'AU', 'MI', 'TOTT', 'FUN', 'ROTO', 'ZOTH', 'SS',
-  'PE1', 'PROMO', 'PROTO', 'LR', 'OP1', 'FAS', 'BR', 'DATA',
-].map((code) => ({ code }));
+  { code: 'DOP', name: 'Dawn of Perim' },
+  { code: 'ZOTH', name: 'Zenith of the Hive' },
+  { code: 'SS', name: 'Silent Sands' },
+  { code: 'MI', name: 'Beyond the Doors' },
+  { code: 'ROTO', name: 'Rise of the Oligarch' },
+  { code: 'TOTT', name: 'Turn of the Tide' },
+  { code: 'FUN', name: 'Forged Unity' },
+  { code: 'AU', name: 'Alliance Unraveled' },
+  { code: 'FAS', name: 'Fire and Stone' },
+  { code: 'OP1', name: 'Organized Play 1' },
+  { code: 'PE1', name: 'Premium Edition 1' },
+  { code: 'BR', name: 'Beyond Rare' },
+  { code: 'LR', name: 'League Rewards' },
+  { code: 'PROMO', name: 'Promotional' },
+  { code: 'DATA', name: 'Datamined' },
+  { code: 'PROTO', name: 'Prototype' },
+];
 
 // --- Deck formats (3) and their rules ---------------------------------------
 // The rules of a format are DATA (design D4): a corrected limit is an edit to
@@ -130,8 +145,12 @@ async function main() {
       update: row,
       create: row,
     });
-    // The booster's display name stays null for the same reason the set's does:
-    // no source provides one. The API falls back to the code.
+    // A prototype set was never sold, so it has no booster. The set itself
+    // stays: its cards are still shown in the catalogue (see card-legality).
+    if (NON_OFFICIAL_SET_CODES.includes(row.code)) {
+      await prisma.booster.deleteMany({ where: { code: row.code } });
+      continue;
+    }
     await prisma.booster.upsert({
       where: { code: row.code },
       update: { setId: set.id, name: set.name },
@@ -223,7 +242,9 @@ async function main() {
   console.log(`  tribe       ${tribes} (expected 6)`);
   console.log(`  element     ${elements} (expected 4)`);
   console.log(`  card_set    ${cardSets} (expected 16)`);
-  console.log(`  booster     ${boosters} (expected 16)`);
+  console.log(
+    `  booster     ${boosters} (expected ${CARD_SETS.length - NON_OFFICIAL_SET_CODES.length})`,
+  );
   console.log(`  booster_card ${boosterCards} (expected 0)`);
   console.log(`  deck_format ${deckFormats} (expected 3)`);
   console.log(`  deck_format_rule ${deckFormatRules} (expected 3)`);

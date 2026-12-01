@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DecksModule } from './decks.module';
 import { DecksService, MAX_DECKS_PER_USER } from './decks.service';
 import { DeckRulesService } from './deck-rules.service';
+import { playableCardWhere } from '../common/card-legality';
 
 /**
  * These run against the live database, because the rules of a format and the
@@ -95,7 +96,7 @@ describe('Decks API', () => {
   /** Distinct cards of a type, in a stable order. */
   const cardsOfType = async (slug: string, count: number) => {
     const rows = await prisma.card.findMany({
-      where: { cardType: { slug } },
+      where: { ...playableCardWhere(), cardType: { slug } },
       select: { id: true },
       orderBy: { id: 'asc' },
       take: count,
@@ -107,7 +108,7 @@ describe('Decks API', () => {
   /** Attacks with a known build-point cost. */
   const attacksWithCost = async (count: number) => {
     const rows = await prisma.card.findMany({
-      where: {
+      where: { ...playableCardWhere(),
         cardType: { slug: 'attack' },
         attackProfile: { buildPoints: { gt: 0 } },
       },
@@ -125,7 +126,7 @@ describe('Decks API', () => {
   /** A creature of each of two different tribes. */
   const creaturesOfTwoTribes = async () => {
     const rows = await prisma.card.findMany({
-      where: { cardType: { slug: 'creature' } },
+      where: { ...playableCardWhere(), cardType: { slug: 'creature' } },
       select: {
         id: true,
         creatureProfile: {
@@ -465,7 +466,7 @@ describe('Decks API', () => {
       // Battlegear that is loyal to no tribe, so that the tribe rule does not
       // get in the way of the count.
       const gear = await prisma.card.findMany({
-        where: {
+        where: { ...playableCardWhere(),
           cardType: { slug: 'battlegear' },
           battlegearProfile: { loyalTribeId: null },
         },
@@ -569,7 +570,7 @@ describe('Decks API', () => {
       const deck = await createDeck(owner.id);
 
       const loyal = await prisma.battlegearProfile.findFirst({
-        where: { loyalTribeId: { not: null } },
+        where: { card: playableCardWhere(), loyalTribeId: { not: null } },
         select: { cardId: true, loyalTribe: { select: { slug: true } } },
       });
       expect(loyal).not.toBeNull();
@@ -596,12 +597,12 @@ describe('Decks API', () => {
       const deck = await createDeck(owner.id);
 
       const loyal = await prisma.battlegearProfile.findFirst({
-        where: { loyalTribeId: { not: null } },
+        where: { card: playableCardWhere(), loyalTribeId: { not: null } },
         select: { cardId: true, loyalTribe: { select: { slug: true } } },
       });
 
       const creature = await prisma.card.findFirst({
-        where: {
+        where: { ...playableCardWhere(),
           cardType: { slug: 'creature' },
           creatureProfile: { tribe: { slug: loyal!.loyalTribe!.slug } },
         },
@@ -621,6 +622,44 @@ describe('Decks API', () => {
   });
 
   // --- 5.3 the composition ---------------------------------------------------
+
+  describe('cards that were never released', () => {
+    it('refuses an "(Unused)" concept card, leaving the composition unchanged', async () => {
+      const owner = await user('carta-unused');
+      const deck = await createDeck(owner.id);
+      const unused = await prisma.card.findFirst({
+        where: { name: { startsWith: '(Unused)' } },
+        select: { id: true },
+      });
+      expect(unused).not.toBeNull();
+
+      await expect(
+        decks.replaceComposition(deck.id, owner.id, {
+          cards: [{ cardId: unused!.id, quantity: 1 }],
+        }),
+      ).rejects.toThrow(/never officially released/);
+      expect(await prisma.deckCard.count({ where: { deckId: deck.id } })).toBe(0);
+    });
+
+    it('refuses a card whose only editions are in the PROTO set', async () => {
+      const owner = await user('carta-proto');
+      const deck = await createDeck(owner.id);
+      const proto = await prisma.card.findFirst({
+        where: {
+          prints: { some: { set: { is: { code: 'PROTO' } } } },
+          NOT: playableCardWhere(),
+        },
+        select: { id: true },
+      });
+      expect(proto).not.toBeNull();
+
+      await expect(
+        decks.replaceComposition(deck.id, owner.id, {
+          cards: [{ cardId: proto!.id, quantity: 1 }],
+        }),
+      ).rejects.toThrow(/never officially released/);
+    });
+  });
 
   describe('the composition', () => {
     it('replaces the whole composition', async () => {
@@ -730,7 +769,7 @@ describe('Decks API', () => {
 
       // A creature with three counters allows three Mugic.
       const creature = await prisma.card.findFirst({
-        where: {
+        where: { ...playableCardWhere(),
           cardType: { slug: 'creature' },
           creatureProfile: { mugicCounters: { gt: 0 } },
         },
@@ -755,7 +794,7 @@ describe('Decks API', () => {
       const deck = await createDeck(owner.id);
 
       const creature = await prisma.card.findFirst({
-        where: {
+        where: { ...playableCardWhere(),
           cardType: { slug: 'creature' },
           creatureProfile: { mugicCounters: { gt: 0 } },
         },
@@ -827,7 +866,7 @@ describe('Decks API', () => {
       const deck = await createDeck(owner.id);
 
       const creature = await prisma.card.findFirst({
-        where: { cardType: { slug: 'creature' } },
+        where: { ...playableCardWhere(), cardType: { slug: 'creature' } },
         select: { id: true },
       });
       await decks.replaceComposition(deck.id, owner.id, {

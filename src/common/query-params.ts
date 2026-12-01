@@ -25,6 +25,15 @@ export function trimmed(raw: unknown): string | undefined {
   return v === '' ? undefined : v;
 }
 
+/** `true` / `false`, or undefined when absent. Anything else is rejected. */
+export function optionalBoolean(raw: unknown, field: string): boolean | undefined {
+  const v = trimmed(raw)?.toLowerCase();
+  if (v === undefined) return undefined;
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  throw new BadRequestException(`Query parameter '${field}' must be 'true' or 'false'`);
+}
+
 export interface Page {
   page: number;
   pageSize: number;

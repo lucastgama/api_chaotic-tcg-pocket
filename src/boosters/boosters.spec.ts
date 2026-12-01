@@ -8,6 +8,7 @@ import { CardsService } from '../cards/cards.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import type { BoosterQueryDto } from './dto/boosters-query.dto';
+import { NON_OFFICIAL_SET_CODES } from '../common/card-legality';
 
 /**
  * These run against the live database, because a booster's contents only mean
@@ -71,11 +72,27 @@ describe('Boosters API', () => {
       expect(result.meta.total).toBeGreaterThan(0);
     });
 
-    it('lists one booster per set, each reporting its card count', async () => {
+    it('lists one booster per official set, each reporting its card count', async () => {
       const all = await boosters.list({ pageSize: 100 });
-      expect(all.meta.total).toBe(await prisma.cardSet.count());
+      const officialSets = await prisma.cardSet.count({
+        where: { code: { notIn: [...NON_OFFICIAL_SET_CODES] } },
+      });
+      expect(all.meta.total).toBe(officialSets);
       expect(all.data.every((b) => b.cardCount > 0)).toBe(true);
       expect(all.data.every((b) => b.set !== null)).toBe(true);
+    });
+
+    it('never lists nor opens the booster of a prototype set', async () => {
+      const all = await boosters.list({ pageSize: 100 });
+      expect(all.data.some((b) => b.set?.code === 'PROTO')).toBe(false);
+
+      // The seed no longer creates it, but a database seeded before still has it.
+      const proto = await prisma.booster.findFirst({
+        where: { set: { is: { code: 'PROTO' } } },
+      });
+      if (proto) {
+        await expect(boosters.findOne(proto.id, {})).rejects.toThrow(NotFoundException);
+      }
     });
 
     it('searches by a fragment of the code', async () => {
@@ -109,9 +126,10 @@ describe('Boosters API', () => {
       await expect(boosters.list({ set: 'NOPE' })).rejects.toThrow(BadRequestException);
     });
 
-    it('falls back to the code for a display name, since no source gives one', async () => {
-      const result = await boosters.list({ pageSize: 100 });
-      expect(result.data.every((b) => b.name === b.code)).toBe(true);
+    it('names each booster after its set', async () => {
+      const result = await boosters.list({ set: 'DOP' });
+      expect(result.data[0].name).toBe('Dawn of Perim');
+      expect(result.data[0].set!.name).toBe('Dawn of Perim');
     });
   });
 

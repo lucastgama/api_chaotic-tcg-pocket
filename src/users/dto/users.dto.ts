@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { requiredEmail, requiredText } from '../../common/input';
 import {
   MAX_USERNAME_LENGTH,
@@ -14,11 +15,14 @@ export interface UpdateProfileDto {
    * has its own flow and is not part of this change.
    */
   password?: unknown;
+  /** Whether to be notified when somebody rates one of the user's decks. */
+  notificationsEnabled?: unknown;
 }
 
 export interface UpdateProfileInput {
   username?: string;
   email?: string;
+  notificationsEnabled?: boolean;
 }
 
 /**
@@ -45,5 +49,39 @@ export function parseUpdateProfile(raw: UpdateProfileDto): UpdateProfileInput {
     input.email = requiredEmail(raw.email, 'email');
   }
 
+  if (raw.notificationsEnabled !== undefined && raw.notificationsEnabled !== null) {
+    if (typeof raw.notificationsEnabled !== 'boolean') {
+      throw new BadRequestException("Field 'notificationsEnabled' must be a boolean");
+    }
+    input.notificationsEnabled = raw.notificationsEnabled;
+  }
+
   return input;
+}
+
+export interface DeleteAccountDto {
+  password?: unknown;
+  /** A fresh Google ID token, for an account that signs in only with Google. */
+  googleIdToken?: unknown;
+}
+
+/**
+ * Validates the confirmation of an account deletion: a password, or a Google
+ * ID token. Which one the account needs is decided by the service.
+ */
+export function parseDeleteAccount(raw: DeleteAccountDto): {
+  password?: string;
+  googleIdToken?: string;
+} {
+  const out: { password?: string; googleIdToken?: string } = {};
+  if (raw.password !== undefined && raw.password !== null && raw.password !== '') {
+    out.password = requiredText(raw.password, 'password', { max: 200 });
+  }
+  if (raw.googleIdToken !== undefined && raw.googleIdToken !== null && raw.googleIdToken !== '') {
+    out.googleIdToken = requiredText(raw.googleIdToken, 'googleIdToken', { max: 4096 });
+  }
+  if (!out.password && !out.googleIdToken) {
+    throw new BadRequestException("Field 'password' or 'googleIdToken' is required");
+  }
+  return out;
 }

@@ -9,6 +9,7 @@ import { normalizeName } from '../common/input';
 import { hashPassword, verifyPassword } from '../common/auth/password';
 import { TOKEN_OPTIONS, type TokenOptions } from '../common/auth/token.config';
 import { UsersService } from '../users/users.service';
+import { GoogleTokenVerifier } from '../common/auth/google-token.verifier';
 import {
   parseLogin,
   parseRegister,
@@ -46,6 +47,7 @@ export class AuthService {
   constructor(
     private readonly users: UsersService,
     private readonly jwt: JwtService,
+    private readonly google: GoogleTokenVerifier,
     // The options are an interface, so the token has to be named for the
     // injector to find them.
     @Inject(TOKEN_OPTIONS) private readonly options: TokenOptions,
@@ -115,17 +117,42 @@ export class AuthService {
     return this.issue(user);
   }
 
+  /**
+   * Signs in with a Google ID token.
+   *
+   * The token is verified with Google (signature, expiry, audience) before
+   * anything else; the account is then found, linked by verified email, or
+   * created without a password.
+   */
+  async loginWithGoogle(idToken: string): Promise<AuthResult> {
+    const identity = await this.google.verify(idToken);
+    const user = await this.users.findOrCreateFromGoogle(identity);
+    return this.issue(user);
+  }
+
+  /**
+   * Revokes every credential of the user, on every device.
+   *
+   * The token generation is raised, so every token signed before — the one
+   * that made this request included — is refused from now on.
+   */
+  async logout(userId: string): Promise<void> {
+    await this.users.revokeTokens(userId);
+  }
+
   /** Signs a credential for a user. */
   private async issue(user: {
     id: string;
     username: string;
     email: string;
     deckCount: number;
+    tokenVersion: number;
     createdAt: Date;
   }): Promise<AuthResult> {
     const accessToken = await this.jwt.signAsync({
       sub: user.id,
       username: user.username,
+      ver: user.tokenVersion,
     });
 
     return {

@@ -1,12 +1,16 @@
-import type { ExecutionContext } from '@nestjs/common';
-import type { ThrottlerGenerateKeyFunction } from '@nestjs/throttler';
+import { Injectable, type ExecutionContext } from '@nestjs/common';
+import {
+  ThrottlerGuard,
+  type ThrottlerGenerateKeyFunction,
+} from '@nestjs/throttler';
 
 /**
- * The rate limit on the authentication routes.
+ * The rate limit on the authentication routes and on the account routes that
+ * check a password or reveal whether an address is taken.
  *
- * The limit covers registration and login together: an attacker must not be
- * able to double the number of guesses by splitting them between the two
- * routes (design D20).
+ * The limit covers all of them together: an attacker must not be able to
+ * multiply the number of guesses by splitting them between routes
+ * (design D20).
  *
  * The store is in memory. This API is a single instance; a shared store is a
  * later change that does not alter the contract.
@@ -45,11 +49,28 @@ function positiveNumber(raw: string | undefined, fallback: number): number {
  * The key the attempts are counted under.
  *
  * The default key of the library includes the name of the route handler,
- * which would give registration and login a counter each. This one does not:
- * both routes count against the same key, so the limit really is shared.
+ * which would give every route a counter of its own. This one does not: all
+ * guarded routes count against the same key, so the limit really is shared.
  */
 export const authThrottleKey: ThrottlerGenerateKeyFunction = (
   _context: ExecutionContext,
   tracker: string,
   name: string,
 ) => `${name}:${tracker}`;
+
+/**
+ * The throttle guard, counting per account when the caller is signed in and
+ * per address otherwise.
+ *
+ * On an authenticated route the user guard runs first and sets `req.user`, so
+ * one account is limited wherever it connects from, and many users behind
+ * the same network address do not share one budget.
+ */
+@Injectable()
+export class AccountThrottlerGuard extends ThrottlerGuard {
+  protected async getTracker(req: Record<string, any>): Promise<string> {
+    const userId: unknown = req.user?.id;
+    if (typeof userId === 'string' && userId !== '') return `user:${userId}`;
+    return `ip:${req.ip ?? 'unknown'}`;
+  }
+}

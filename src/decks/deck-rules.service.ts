@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { isPlayable } from '../common/card-legality';
 import type { CompositionEntry } from './dto/decks.dto';
 
 /**
@@ -21,6 +22,7 @@ export interface CardForRules {
     isLoyal: boolean;
     loyalTribe: { slug: string; name: string } | null;
   } | null;
+  prints: { set: { code: string } | null }[];
 }
 
 export interface FormatRules {
@@ -101,6 +103,7 @@ export class DeckRulesService {
         battlegearProfile: {
           select: { isLoyal: true, loyalTribe: { select: { slug: true, name: true } } },
         },
+        prints: { select: { set: { select: { code: true } } } },
       },
     });
 
@@ -123,6 +126,7 @@ export class DeckRulesService {
     cards: Map<string, CardForRules>,
   ): void {
     this.checkCardsExist(entries, cards);
+    this.checkPlayable(entries, cards);
     this.checkPermittedTypes(rules, entries, cards);
     this.checkCopiesPerCard(rules, entries, cards);
     this.checkCounts(rules, entries, cards);
@@ -140,6 +144,24 @@ export class DeckRulesService {
       if (!cards.has(entry.cardId)) {
         throw new BadRequestException(
           `The card '${entry.cardId}' is not in the catalogue`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Concept and prototype cards were never released: they are shown in the
+   * catalogue but are not valid in a deck.
+   */
+  private checkPlayable(
+    entries: CompositionEntry[],
+    cards: Map<string, CardForRules>,
+  ): void {
+    for (const entry of entries) {
+      const card = cards.get(entry.cardId)!;
+      if (!isPlayable(card)) {
+        throw new BadRequestException(
+          `The card '${card.name}' was never officially released and cannot be used in a deck`,
         );
       }
     }

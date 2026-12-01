@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { BoostersService } from './boosters.service';
 import type { BoosterQueryDto } from './dto/boosters-query.dto';
 
@@ -12,7 +12,7 @@ export class BoostersController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @Query() query: BoosterQueryDto) {
+  findOne(@Param('id', ParseUUIDPipe) id: string, @Query() query: BoosterQueryDto) {
     return this.boostersService.findOne(id, query);
   }
 }

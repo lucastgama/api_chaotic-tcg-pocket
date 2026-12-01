@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Put,
   UseGuards,
 } from '@nestjs/common';
@@ -38,7 +39,7 @@ export class DeckRatingsController {
   @Get()
   @UseGuards(OptionalJwtAuthGuard)
   async read(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     return this.ratings.read(id, user?.id);
@@ -49,7 +50,7 @@ export class DeckRatingsController {
   @UseGuards(JwtAuthGuard)
   async rate(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: RatingDto,
   ) {
     return this.ratings.rate(id, user.id, body ?? {});
@@ -61,7 +62,7 @@ export class DeckRatingsController {
   @HttpCode(204)
   async withdraw(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     await this.ratings.withdraw(id, user.id);
   }

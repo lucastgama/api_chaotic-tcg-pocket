@@ -1,11 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Patch,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import { AccountThrottlerGuard } from '../common/auth/throttle';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -14,7 +17,12 @@ import { normalizeName } from '../common/input';
 import { presentDeckSummary } from '../common/deck-presenter';
 import { presentUser } from '../common/user-presenter';
 import { UsersService } from './users.service';
-import { parseUpdateProfile, type UpdateProfileDto } from './dto/users.dto';
+import {
+  parseDeleteAccount,
+  parseUpdateProfile,
+  type DeleteAccountDto,
+  type UpdateProfileDto,
+} from './dto/users.dto';
 
 /**
  * The profile of the caller.
@@ -40,8 +48,12 @@ export class UsersController {
    *
    * A password field is ignored, so the stored password does not change
    * through this route.
+   *
+   * Throttled: the answer tells whether a name or an address is taken, so an
+   * unlimited route would let anybody list the registered addresses.
    */
   @Patch('me')
+  @UseGuards(AccountThrottlerGuard)
   async updateMe(
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: UpdateProfileDto,
@@ -57,11 +69,31 @@ export class UsersController {
       );
     }
     if (input.email !== undefined) {
-      await this.users.assertEmailAvailable(normalizeName(input.email), user.id);
+      const emailNormalized = normalizeName(input.email);
+      await this.users.assertEmailChangeable(user.id, emailNormalized);
+      await this.users.assertEmailAvailable(emailNormalized, user.id);
     }
 
     const record = await this.users.updateProfile(user.id, input);
     return presentUser(record);
+  }
+
+  /**
+   * Deletes the calling user's account, with their decks and ratings.
+   *
+   * Takes `{ password }`, or `{ googleIdToken }` for an account without a
+   * password: the owner is confirmed again before anything is erased.
+   *
+   * Throttled, so a stolen credential cannot be used to guess the password.
+   */
+  @Delete('me')
+  @HttpCode(204)
+  @UseGuards(AccountThrottlerGuard)
+  async deleteMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: DeleteAccountDto,
+  ): Promise<void> {
+    await this.users.deleteAccount(user.id, parseDeleteAccount(body ?? {}));
   }
 
   /**

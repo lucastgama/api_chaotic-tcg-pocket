@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { GoogleTokenVerifier } from '../common/auth/google-token.verifier';
 
 /**
  * The accounts of the people who use the product.
@@ -10,7 +11,9 @@ import { UsersService } from './users.service';
  */
 @Module({
   controllers: [UsersController],
-  providers: [UsersService],
-  exports: [UsersService],
+  // The Google verifier lives here because both sign-in (auth module) and
+  // account deletion (this module) check Google ID tokens.
+  providers: [UsersService, GoogleTokenVerifier],
+  exports: [UsersService, GoogleTokenVerifier],
 })
 export class UsersModule {}

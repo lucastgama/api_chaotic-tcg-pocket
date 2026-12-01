@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { parseRating, type RatingDto } from './dto/ratings.dto';
 
 /**
@@ -28,7 +29,10 @@ export interface PresentedRating {
 
 @Injectable()
 export class DeckRatingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   /**
    * Rates a deck, or changes the caller's rating of it.
@@ -44,11 +48,22 @@ export class DeckRatingsService {
       throw new ForbiddenException('You may not rate your own deck');
     }
 
+    const previous = await this.prisma.deckRating.findUnique({
+      where: { userId_deckId: { userId: callerId, deckId } },
+      select: { score: true },
+    });
+
     await this.prisma.deckRating.upsert({
       where: { userId_deckId: { userId: callerId, deckId } },
       update: { score: input.score },
       create: { userId: callerId, deckId, score: input.score },
     });
+
+    // Tell the owner about a new rating or a changed score; re-sending the
+    // same score is not news.
+    if (previous?.score !== input.score) {
+      await this.notifications.deckRated(deckId, callerId, input.score);
+    }
 
     return this.read(deckId, callerId);
   }
@@ -117,6 +132,7 @@ export class DeckRatingsService {
     }
 
     await this.prisma.deckRating.delete({ where: { id: rating.id } });
+    await this.notifications.ratingWithdrawn(deckId, callerId);
   }
 
   /**

@@ -15,8 +15,11 @@ export interface TokenOptions {
   expiresInSeconds: number;
 }
 
-/** A credential lasts a month unless the environment says otherwise. */
-export const DEFAULT_TOKEN_EXPIRY_SECONDS = 30 * 24 * 60 * 60;
+/**
+ * A credential lasts a week unless the environment says otherwise. A stolen
+ * token is useful for at most this long, even if nobody revokes it.
+ */
+export const DEFAULT_TOKEN_EXPIRY_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * Parses a lifetime into seconds. Accepts a plain number of seconds or a

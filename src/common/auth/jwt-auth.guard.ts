@@ -5,18 +5,23 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthenticatedUser } from './current-user.decorator';
 
 /**
  * The shape the credential carries.
  *
- * Only the identifier and the name are in it: the credential is stateless, so
- * everything in it is readable by whoever holds it and cannot be revoked
- * (design D8).
+ * Only the identifier, the name and the token generation are in it: the
+ * credential is signed, so everything in it is readable by whoever holds it.
+ *
+ * `ver` is the user's `tokenVersion` when the token was signed. Raising the
+ * version on the user revokes every token signed before (sign out
+ * everywhere, a Google takeover of an unproven account).
  */
 export interface TokenPayload {
   sub: string;
   username: string;
+  ver: number;
 }
 
 /** Reads the bearer token off the Authorization header. */
@@ -29,11 +34,13 @@ export function bearerToken(header: unknown): string | undefined {
 /**
  * Verifies a credential and resolves the user it belongs to.
  *
- * A malformed, expired or foreign credential is refused the same way, so the
- * response does not say which of them it was.
+ * A malformed, expired, revoked or foreign credential, or one whose account
+ * no longer exists, is refused the same way, so the response does not say
+ * which of them it was.
  */
 async function resolveUser(
   jwt: JwtService,
+  prisma: PrismaService,
   context: ExecutionContext,
 ): Promise<AuthenticatedUser> {
   const request = context.switchToHttp().getRequest();
@@ -50,11 +57,27 @@ async function resolveUser(
     throw new UnauthorizedException('The credential is not valid');
   }
 
-  if (!payload?.sub) {
+  if (!payload?.sub || typeof payload.ver !== 'number') {
     throw new UnauthorizedException('The credential is not valid');
   }
 
-  return { id: payload.sub, username: payload.username };
+  // The signature alone is not enough: the account may have been deleted, or
+  // its credentials revoked, since the token was signed. The user is read
+  // fresh, so the name is current too.
+  let user: { id: string; username: string; tokenVersion: number } | null;
+  try {
+    user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, username: true, tokenVersion: true },
+    });
+  } catch {
+    throw new UnauthorizedException('The credential is not valid');
+  }
+  if (!user || user.tokenVersion !== payload.ver) {
+    throw new UnauthorizedException('The credential is not valid');
+  }
+
+  return { id: user.id, username: user.username };
 }
 
 /**
@@ -66,11 +89,14 @@ async function resolveUser(
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private readonly jwt: JwtService) {}
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
-    const user = await resolveUser(this.jwt, context);
+    const user = await resolveUser(this.jwt, this.prisma, context);
     request.user = user;
     return true;
   }
@@ -89,7 +115,10 @@ export class JwtAuthGuard implements CanActivate {
  */
 @Injectable()
 export class OptionalJwtAuthGuard implements CanActivate {
-  constructor(private readonly jwt: JwtService) {}
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
@@ -97,7 +126,7 @@ export class OptionalJwtAuthGuard implements CanActivate {
       return true;
     }
 
-    const user = await resolveUser(this.jwt, context);
+    const user = await resolveUser(this.jwt, this.prisma, context);
     request.user = user;
     return true;
   }

@@ -19,10 +19,6 @@ export class PrismaService
     super({
       adapter: new PrismaPg({
         connectionString: process.env.DATABASE_URL as string,
-        // An explicit, small pool. Several processes share this database — the
-        // API, the test workers, the import — and the driver's default would
-        // let each one open a dozen connections against a server that allows
-        // a hundred in total.
         max: 5,
         connectionTimeoutMillis: 15_000,
         idleTimeoutMillis: 30_000,

@@ -1,6 +1,7 @@
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
+  optionalBoolean,
   resolvePage,
   trimmed,
 } from '../../common/query-params';
@@ -15,6 +16,7 @@ export interface CardQueryDto {
   tribe?: unknown;
   rarity?: unknown;
   set?: unknown;
+  playable?: unknown;
 }
 
 export interface CardFilters {
@@ -25,6 +27,11 @@ export interface CardFilters {
   tribe?: string;
   rarity?: string;
   set?: string;
+  /**
+   * `true`: only cards that may be used in a deck. `false`: only the concept
+   * and prototype cards. Absent: every card (the catalogue shows both).
+   */
+  playable?: boolean;
 }
 
 /**
@@ -42,5 +49,6 @@ export function parseCardQuery(raw: CardQueryDto): CardFilters {
     tribe: trimmed(raw.tribe),
     rarity: trimmed(raw.rarity),
     set: trimmed(raw.set),
+    playable: optionalBoolean(raw.playable, 'playable'),
   };
 }

@@ -1,6 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { presentCard } from '../common/card-presenter';
+import {
+  NON_OFFICIAL_SET_CODES,
+  officialBoosterWhere,
+} from '../common/card-legality';
 import type { Prisma } from '../generated/prisma/client';
 import {
   parseBoosterQuery,
@@ -74,7 +78,9 @@ export class BoostersService {
         set: { include: { _count: { select: { prints: true } } } },
       },
     });
-    if (!booster) throw new NotFoundException(`Booster ${id} not found`);
+    if (!booster || NON_OFFICIAL_SET_CODES.includes(booster.set?.code ?? '')) {
+      throw new NotFoundException(`Booster ${id} not found`);
+    }
 
     const cards = await this.cardsOf(booster, filters);
 
@@ -131,7 +137,8 @@ export class BoostersService {
   private async buildBoosterWhere(
     filters: BoosterFilters,
   ): Promise<Prisma.BoosterWhereInput> {
-    const where: Prisma.BoosterWhereInput = {};
+    // Prototype sets were never sold: their boosters do not exist for players.
+    const where: Prisma.BoosterWhereInput = { AND: [officialBoosterWhere()] };
 
     if (filters.query) {
       // Matches the code or the name, without regard to case.

@@ -135,6 +135,13 @@ export interface CompositionEntry {
 export const MAX_QUANTITY_PER_CARD = 100;
 
 /**
+ * The most entries a composition may carry, before the format's rules. Far
+ * above any real deck; it only stops a body built to make the server check
+ * thousands of entries.
+ */
+export const MAX_COMPOSITION_ENTRIES = 500;
+
+/**
  * Validates a composition.
  *
  * The entries are read in full before anything is checked against the
@@ -145,6 +152,11 @@ export function parseComposition(raw: CompositionDto): CompositionEntry[] {
   if (cards === undefined || cards === null) return [];
   if (!Array.isArray(cards)) {
     throw new BadRequestException("Field 'cards' must be an array");
+  }
+  if (cards.length > MAX_COMPOSITION_ENTRIES) {
+    throw new BadRequestException(
+      `Field 'cards' must hold at most ${MAX_COMPOSITION_ENTRIES} entries`,
+    );
   }
 
   return cards.map((entry, index) => {

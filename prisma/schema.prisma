@@ -413,12 +413,25 @@ model User {
   emailNormalized    String @unique @db.VarChar(255)
 
   /// A hash, never a password. The hash is never returned by the API.
-  passwordHash String @db.VarChar(255)
+  /// Null for an account created through Google, which has no password.
+  passwordHash String? @db.VarChar(255)
+
+  /// The Google account (`sub` of the ID token) this user signs in with.
+  googleId String? @unique @db.VarChar(255)
+
+  /// The generation of this user's credentials. Every token carries the
+  /// value it was signed with; raising it revokes every token issued before
+  /// (sign out everywhere, a Google takeover of an unproven account).
+  tokenVersion Int @default(0)
 
   /// How many decks this user owns. Not a cache: it is the mechanism that
   /// enforces the limit, and it is written in the same transaction as the
   /// deck (design D13).
   deckCount Int @default(0)
+
+  /// Whether this user is told when somebody rates one of their decks.
+  /// Off means no notification row is written at all.
+  notificationsEnabled Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -426,7 +439,53 @@ model User {
   decks   Deck[]
   ratings DeckRating[]
 
+  // Named: both relations point at User, so Prisma cannot tell them apart.
+  notifications      Notification[] @relation("NotificationRecipient")
+  notificationsActed Notification[] @relation("NotificationActor")
+
   @@map("user")
+}
+
+/// What a notification is about.
+enum NotificationType {
+  deck_rated
+
+  @@map("notification_type")
+}
+
+/// An in-app notice for one user.
+///
+/// One row per (type, deck, actor): rating the same deck again updates the
+/// existing notice (new score, unread again) instead of piling up new ones.
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+
+  /// Who receives it.
+  userId String @db.Uuid
+  user   User   @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+
+  type NotificationType
+
+  deckId String @db.Uuid
+  deck   Deck   @relation(fields: [deckId], references: [id], onDelete: Cascade)
+
+  /// Who caused it (the rater).
+  actorId String @db.Uuid
+  actor   User   @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  /// The score given, for `deck_rated`.
+  score Int?
+
+  /// Null while unread.
+  readAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([type, deckId, actorId], map: "notification_type_deckId_actorId_key")
+  @@index([userId, readAt])
+  @@index([userId, updatedAt])
+  @@map("notification")
 }
 
 /// A game format a deck can be built for. A lookup table, never an enum, so
@@ -504,8 +563,9 @@ model Deck {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cards   DeckCard[]
-  ratings DeckRating[]
+  cards         DeckCard[]
+  ratings       DeckRating[]
+  notifications Notification[]
 
   @@index([ownerId])
   @@index([formatId])

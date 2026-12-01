@@ -11,6 +11,12 @@ export interface PresentedUser {
   email: string;
   /** How many decks the user owns. */
   deckCount: number;
+  /** Whether rating notifications are on. */
+  notificationsEnabled: boolean;
+  /** False for an account created through Google (it confirms with Google instead). */
+  hasPassword: boolean;
+  /** Whether a Google account is linked. */
+  googleLinked: boolean;
   createdAt: Date;
 }
 
@@ -21,6 +27,9 @@ export function presentUser(user: any): PresentedUser {
     username: user.username,
     email: user.email,
     deckCount: user.deckCount,
+    notificationsEnabled: user.notificationsEnabled ?? true,
+    hasPassword: Boolean(user.passwordHash),
+    googleLinked: Boolean(user.googleId),
     createdAt: user.createdAt,
   };
 }

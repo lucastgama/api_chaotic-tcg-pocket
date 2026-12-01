@@ -9,6 +9,7 @@ import { UsersModule } from './users/users.module';
 import { DecksModule } from './decks/decks.module';
 import { DeckRatingsModule } from './deck-ratings/deck-ratings.module';
 import { CommunityModule } from './community/community.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { CommunityModule } from './community/community.module';
     DecksModule,
     DeckRatingsModule,
     CommunityModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -281,5 +281,35 @@ describe('Cards API', () => {
     it('rejects a non-positive page, naming the parameter', async () => {
       await expect(service.list({ page: 0 })).rejects.toThrow(/'page'/);
     });
+
+    it('rejects a playable value other than true or false', async () => {
+      await expect(service.list({ playable: 'yes' })).rejects.toThrow(/'playable'/);
+    });
+  });
+
+  // --- playable cards ------------------------------------------------------
+
+  describe('playable filter', () => {
+    it('keeps concept and prototype cards in the catalogue, marked as not playable', async () => {
+      const all = await service.list({ name: '(Unused)', pageSize: 100 });
+      expect(all.data.length).toBeGreaterThan(0);
+      expect(all.data.every((c) => c.isPlayable === false)).toBe(true);
+    });
+
+    it('returns only playable cards with playable=true', async () => {
+      const playable = await service.list({ playable: 'true', pageSize: 100 });
+      expect(playable.data.every((c) => c.isPlayable)).toBe(true);
+      expect(playable.data.some((c) => c.name.startsWith('(Unused)'))).toBe(false);
+    });
+
+    it('splits the catalogue exactly between playable and not playable', async () => {
+      const [all, yes, no] = await Promise.all([
+        service.list({}),
+        service.list({ playable: 'true' }),
+        service.list({ playable: 'false' }),
+      ]);
+      expect(yes.meta.total + no.meta.total).toBe(all.meta.total);
+      expect(no.meta.total).toBeGreaterThan(0);
+    });
   });
 });

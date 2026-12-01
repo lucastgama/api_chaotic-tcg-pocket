@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
 import { presentCard } from '../common/card-presenter';
+import { playableCardWhere } from '../common/card-legality';
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
@@ -121,6 +122,13 @@ export class CardsService {
         { creatureProfile: { tribeId: tribe.id } },
         { mugicProfile: { tribeId: tribe.id } },
       ];
+    }
+
+    // Kept under AND so it never collides with the other `prints` / `OR` keys.
+    if (query.playable === true) {
+      where.AND = [playableCardWhere()];
+    } else if (query.playable === false) {
+      where.AND = [{ NOT: playableCardWhere() }];
     }
 
     return where;

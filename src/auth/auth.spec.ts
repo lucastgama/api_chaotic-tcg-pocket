@@ -2,6 +2,7 @@ import 'dotenv/config';
 import {
   BadRequestException,
   UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
@@ -97,7 +98,7 @@ describe('Users and authentication', () => {
       });
       expect(stored).not.toBeNull();
       expect(stored!.passwordHash).not.toBe('umaSenhaLonga');
-      expect(stored!.passwordHash.startsWith('$2')).toBe(true);
+      expect(stored!.passwordHash!.startsWith('$2')).toBe(true);
       expect(await hashPassword('outra')).not.toBe(stored!.passwordHash);
     });
 
@@ -190,7 +191,7 @@ describe('Users and authentication', () => {
 
   describe('the guard', () => {
     it('refuses a request without a credential', async () => {
-      const guard = new JwtAuthGuard(jwt);
+      const guard = new JwtAuthGuard(jwt, prisma);
       const context = {
         switchToHttp: () => ({ getRequest: () => ({ headers: {} }) }),
       } as any;
@@ -201,7 +202,7 @@ describe('Users and authentication', () => {
     });
 
     it('refuses a forged credential', async () => {
-      const guard = new JwtAuthGuard(jwt);
+      const guard = new JwtAuthGuard(jwt, prisma);
       const context = {
         switchToHttp: () => ({
           getRequest: () => ({ headers: { authorization: 'Bearer nao.e.um.token' } }),
@@ -221,7 +222,7 @@ describe('Users and authentication', () => {
         password: 'umaSenhaLonga',
       });
 
-      const guard = new JwtAuthGuard(jwt);
+      const guard = new JwtAuthGuard(jwt, prisma);
       const request: any = { headers: { authorization: `Bearer ${result.accessToken}` } };
       const context = {
         switchToHttp: () => ({ getRequest: () => request }),
@@ -233,10 +234,10 @@ describe('Users and authentication', () => {
 
     it('refuses an expired credential', async () => {
       const expired = await jwt.signAsync(
-        { sub: '00000000-0000-0000-0000-000000000000', username: 'x' },
+        { sub: '00000000-0000-0000-0000-000000000000', username: 'x', ver: 0 },
         { expiresIn: -10 },
       );
-      const guard = new JwtAuthGuard(jwt);
+      const guard = new JwtAuthGuard(jwt, prisma);
       const context = {
         switchToHttp: () => ({
           getRequest: () => ({ headers: { authorization: `Bearer ${expired}` } }),
@@ -244,6 +245,66 @@ describe('Users and authentication', () => {
       } as any;
 
       await expect(guard.canActivate(context)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    const contextFor = (token: string) =>
+      ({
+        switchToHttp: () => ({
+          getRequest: () => ({ headers: { authorization: `Bearer ${token}` } }),
+        }),
+      }) as any;
+
+    it('refuses every credential once the user signs out everywhere', async () => {
+      const username = nameOf('logout');
+      const result = await auth.register({
+        username,
+        email: `${username}@example.com`,
+        password: 'umaSenhaLonga',
+      });
+      const guard = new JwtAuthGuard(jwt, prisma);
+      await expect(guard.canActivate(contextFor(result.accessToken))).resolves.toBe(true);
+
+      await auth.logout(result.user.id);
+
+      await expect(guard.canActivate(contextFor(result.accessToken))).rejects.toThrow(
+        UnauthorizedException,
+      );
+      // A new login gives a credential that works again.
+      const again = await auth.login({
+        email: `${username}@example.com`,
+        password: 'umaSenhaLonga',
+      });
+      await expect(guard.canActivate(contextFor(again.accessToken))).resolves.toBe(true);
+    });
+
+    it('refuses the credential of a deleted account', async () => {
+      const username = nameOf('apagado');
+      const result = await auth.register({
+        username,
+        email: `${username}@example.com`,
+        password: 'umaSenhaLonga',
+      });
+      await prisma.user.delete({ where: { id: result.user.id } });
+
+      const guard = new JwtAuthGuard(jwt, prisma);
+      await expect(guard.canActivate(contextFor(result.accessToken))).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('refuses a validly signed credential without a token version', async () => {
+      const username = nameOf('semver');
+      const result = await auth.register({
+        username,
+        email: `${username}@example.com`,
+        password: 'umaSenhaLonga',
+      });
+      const legacy = await jwt.signAsync({ sub: result.user.id, username });
+
+      const guard = new JwtAuthGuard(jwt, prisma);
+      await expect(guard.canActivate(contextFor(legacy))).rejects.toThrow(
         UnauthorizedException,
       );
     });
@@ -346,6 +407,48 @@ describe('Users and authentication', () => {
   it('reads the expiry from the environment', () => {
     expect(tokenOptions().expiresInSeconds).toBeGreaterThan(0);
     expect(TOKEN_OPTIONS).toBeDefined();
+  });
+
+  describe('account deletion', () => {
+    const registerWithDeck = async (what: string) => {
+      const username = nameOf(what);
+      const { user } = await auth.register({
+        username,
+        email: `${username}@example.com`,
+        password: 'umaSenhaLonga',
+      });
+      const format = await prisma.deckFormat.findFirstOrThrow();
+      const deck = await prisma.deck.create({
+        data: { name: 'Deck', formatId: format.id, ownerId: user.id, visibility: 'public' },
+      });
+      return { user, deck };
+    };
+
+    it('refuses a wrong password and keeps the account', async () => {
+      const { user } = await registerWithDeck('apagar-errada');
+
+      await expect(users.deleteAccount(user.id, { password: 'outraSenha' })).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(await prisma.user.findUnique({ where: { id: user.id } })).not.toBeNull();
+    });
+
+    it('deletes the account, its decks and every rating tied to it', async () => {
+      const { user, deck } = await registerWithDeck('apagar-dono');
+      const { user: other, deck: otherDeck } = await registerWithDeck('apagar-outro');
+      // A rating of the user's deck, and a rating the user gave.
+      await prisma.deckRating.create({ data: { deckId: deck.id, userId: other.id, score: 5 } });
+      await prisma.deckRating.create({ data: { deckId: otherDeck.id, userId: user.id, score: 3 } });
+
+      await users.deleteAccount(user.id, { password: 'umaSenhaLonga' });
+
+      expect(await prisma.user.findUnique({ where: { id: user.id } })).toBeNull();
+      expect(await prisma.deck.count({ where: { ownerId: user.id } })).toBe(0);
+      expect(await prisma.deckRating.count({ where: { userId: user.id } })).toBe(0);
+      expect(await prisma.deckRating.count({ where: { deckId: deck.id } })).toBe(0);
+      // Nobody else's data is touched.
+      expect(await prisma.deck.findUnique({ where: { id: otherDeck.id } })).not.toBeNull();
+    });
   });
 
   afterAll(async () => {

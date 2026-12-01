@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { CardsService } from './cards.service';
 import type { CardQueryDto } from './dto/cards-query.dto';
 
@@ -12,7 +12,7 @@ export class CardsController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.cardsService.findOne(id);
   }
 }

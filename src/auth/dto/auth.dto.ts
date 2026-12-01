@@ -59,3 +59,12 @@ export function parseLogin(raw: LoginDto): LoginInput {
 
   return { email, password };
 }
+
+export interface GoogleLoginDto {
+  idToken?: unknown;
+}
+
+/** Validates a Google sign-in: the ID token Google Sign-In returned on the device. */
+export function parseGoogleLogin(raw: GoogleLoginDto): { idToken: string } {
+  return { idToken: requiredText(raw.idToken, 'idToken', { max: 4096 }) };
+}

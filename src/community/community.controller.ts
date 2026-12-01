@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { CommunityService } from './community.service';
 import type { CommunityQueryDto } from './dto/community-query.dto';
 
@@ -20,7 +20,7 @@ export class CommunityController {
 
   /** One public deck, with its composition and its owner. */
   @Get('decks/:id')
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.community.findOne(id);
   }
 }

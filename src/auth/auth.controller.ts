@@ -1,9 +1,16 @@
 import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { AccountThrottlerGuard } from '../common/auth/throttle';
+import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import {
+  CurrentUser,
+  type AuthenticatedUser,
+} from '../common/auth/current-user.decorator';
 import { AuthService } from './auth.service';
 import {
+  parseGoogleLogin,
   parseLogin,
   parseRegister,
+  type GoogleLoginDto,
   type LoginDto,
   type RegisterDto,
 } from './dto/auth.dto';
@@ -16,7 +23,7 @@ import {
  * them between the two routes (design D20).
  */
 @Controller('auth')
-@UseGuards(ThrottlerGuard)
+@UseGuards(AccountThrottlerGuard)
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
@@ -33,5 +40,27 @@ export class AuthController {
   async login(@Body() body: LoginDto) {
     const input = parseLogin(body ?? {});
     return this.auth.login(input);
+  }
+
+  /**
+   * Signs in with Google: takes `{ idToken }` from Google Sign-In on the
+   * device and returns the same credential as the password login.
+   */
+  @Post('google')
+  @HttpCode(200)
+  async google(@Body() body: GoogleLoginDto) {
+    const { idToken } = parseGoogleLogin(body ?? {});
+    return this.auth.loginWithGoogle(idToken);
+  }
+
+  /**
+   * Signs out everywhere: every credential of the caller stops working,
+   * including the one sent with this request.
+   */
+  @Post('logout')
+  @HttpCode(204)
+  @UseGuards(JwtAuthGuard)
+  async logout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
+    await this.auth.logout(user.id);
   }
 }

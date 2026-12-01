@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -46,7 +47,7 @@ export class DecksController {
   @Get(':id')
   async findOne(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.decks.findOne(id, user.id);
   }
@@ -55,7 +56,7 @@ export class DecksController {
   @Patch(':id')
   async update(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateDeckDto,
   ) {
     return this.decks.update(id, user.id, body ?? {});
@@ -66,7 +67,7 @@ export class DecksController {
   @HttpCode(204)
   async remove(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     await this.decks.remove(id, user.id);
   }
@@ -75,7 +76,7 @@ export class DecksController {
   @Put(':id/cards')
   async replaceComposition(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: CompositionDto,
   ) {
     return this.decks.replaceComposition(id, user.id, body ?? {});

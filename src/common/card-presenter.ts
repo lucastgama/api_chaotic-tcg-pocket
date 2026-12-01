@@ -10,6 +10,8 @@
  * so no endpoint can leak them by forgetting.
  */
 
+import { isPlayable } from './card-legality';
+
 export interface PresentedReference {
   slug: string;
   name: string;
@@ -86,6 +88,11 @@ export interface PresentedCard {
   isUnique: boolean;
   isAnimated: boolean;
   isActive: boolean;
+  /**
+   * False for concept and prototype cards that were never released: they
+   * are shown in the catalogue but cannot be used in a deck (see card-legality).
+   */
+  isPlayable: boolean;
   elements: PresentedReference[];
   costs?: { element: PresentedReference | null; amount: number }[];
   creatureProfile: PresentedCreatureProfile | null;
@@ -137,6 +144,11 @@ export function presentCard(card: any, options: CardPresenterOptions = {}): Pres
     isUnique: rest.isUnique,
     isAnimated: rest.isAnimated,
     isActive: rest.isActive,
+    // Judged on every edition of the card, not only those listed here.
+    isPlayable: isPlayable({
+      name: rest.name,
+      prints: rest.prints.map((p: any) => ({ set: p.set ?? null })),
+    }),
     elements: rest.elements.map((e: any) => reference(e.element)),
     // Present only for attacks: no cost is not the same as a cost of zero.
     ...(rest.costs.length
